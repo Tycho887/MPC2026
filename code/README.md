@@ -77,6 +77,14 @@ levels are available separately.
   `c2d` or `'expm'` for the augmented matrix exponential; the latter needs only
   base MATLAB. Both assume held pump and disturbance inputs.
 
+For the Python MPC problems (8–11), `common/four_tank_models.py` exposes the
+same design models as numpy matrices: `analytic_model` (Problem 5 Jacobian
+linearization, 4 mass states) and `identified_model` (6-state realization of
+the Problem 4 identified transfer matrix), each ZOH-discretized at `Ts=5` and
+each available with `augmented=True` for the offset-free variant with
+integrating `F3`/`F4` bias states from `problem06Model`. All signals are
+deviations from the `[300;300]`/`[20;20]` operating point.
+
 Problem 5.4 uses the Problem 4 operating point (`u=[300;300]`, `d=[20;20]`),
 5 s sampling, and 60 Markov coefficients (`H_0` through `H_59`). Edit these
 defaults in `problem05/problem5_4.m`. Its `problem05Results` workspace struct
