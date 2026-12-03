@@ -134,6 +134,102 @@ arrays. Problem 3's comparison additionally stores absolute and deviation mass
 states and both independently computed input histories; its reference and noise
 settings are in grams, while `y` and `z` remain levels.
 
+## Problems 8-10 (Python): single predictive passes
+
+The Python MPC problems use the framework in `common/MPC.py` (`NormalForm`,
+`StationaryKalmanFilter`, `MPCRegulator`, `MPCController`, `LinearPlant`),
+which is kept free of exam specifics. `design_systems()` in
+`common/four_tank_models.py` returns the four design systems - analytic
+(Problem 5) and identified (Problem 4), each standard and offset-free - as
+`NormalForm` objects with the Problem 6 noise levels (sigma_F = 5,
+sigma_y = 0.5, bias walk sigma_eta = 1) and the operating-point mapping to
+physical units.
+
+Each of `problem08/problemformulation.py`, `problem09/problemformulation.py`,
+and `problem10/problemformulation.py` defines only its `RegulatorSpec` and
+scenario constants, then runs ONE predictive pass per system: the Kalman
+filter is initialized with the true state (the offset-free systems also get
+the true F3 bias of +15 cm^3/s in their bias states), and a single
+`regulate()` follows a setpoint stepping from h0 to h0 + [4;2] cm at
+t = 25 s. Problem 8 is unconstrained (Cholesky regime); Problem 9 adds pump
+deviation bounds +/-25 cm^3/s (tightened design bounds - the physical pump
+limits never activate for feasible level references); Problem 10 adds soft
+output bounds [-2,3] cm with slack weights 10 (L2) and 1 (L1). The scenario
+is identical across the three problems so the figures are comparable. Each
+run self-checks (dense-QP match, constraint activity, slack pattern) and
+writes `results/<name>.{png,pdf,npz}` comparing the predicted outputs and
+inputs of all four systems.
+
+Run from `code/`:
+
+```bash
+.venv/bin/python problem08/problemformulation.py
+.venv/bin/python problem09/problemformulation.py
+.venv/bin/python problem10/problemformulation.py
+```
+
+`common/plotting.py` holds the single array-based `plot_predictions` helper.
+
+## Problem 11 (Python): closed-loop Monte Carlo simulations
+
+`problem11/problemformulation.py` closes the loop: each sample runs physical
+measurement -> deviation -> static Kalman update -> MPC QP -> physical input
+-> plant (the explicit `MPCController` correct/regulate/predict cycle, with
+the applied input clipped to the physical pump range). The generic machinery
+lives in `common/closed_loop.py`: `run_closed_loop` (one experiment against
+any plant with the `LinearPlant` measure/step interface), `compute_metrics`
+(per-output hit/settle time into a +-10% band around the stepped reference,
+overshoot, total L2 tracking error, steady-state offset), and
+`run_monte_carlo` (ProcessPoolExecutor across all cores; BLAS is pinned to one
+thread per worker to avoid oversubscription). Plants: the analytic linear
+model (`LinearPlant`, now with an optional constant disturbance `bias`) and
+`NonlinearFourTankPlant` in `common/four_tank_models.py` (port of
+`fourTankDynamics.m`, Euler-Maruyama with mass projection). Both carry the
+Problem 6 noise levels and a +15 cm^3/s F3 bias; the scenario (Ts=5, 900 s,
+reference step h0+[4;2] cm at t=25 s) matches Problems 8-10, with the Problem
+10 regulator whose soft band is a +-2 cm dead zone around the reference
+(`SoftOutputConstraint.deadzone`; `MPCRegulator` now honours
+`relative_to_reference`). 32 seeds x 4 design systems x 2 plants run in ~10 s
+on 16 cores; a `check()` verifies the metric definitions, seed determinism,
+serial==parallel agreement, and the standard-vs-offset-free steady-state
+offset contrast. Outputs: a printed statistics table,
+`results/closed_loop_{linear,nonlinear}.{png,pdf}` (median-L2 trajectories),
+`results/closed_loop_metrics.{png,pdf}` (statistic bars), and
+`results/closed_loop_mpc.npz` (all metrics and representative runs).
+
+```bash
+.venv/bin/python problem11/problemformulation.py
+```
+
+### Animations (movies)
+
+`problem11/animation.py` produces the movies: it simulates the same closed
+loop against a staircase reference (steps at 200 s intervals of mixed up/down
+amplitudes, +4/+2 to -10/-6 cm, over 1200 s) with reference preview over the
+horizon (feedforward) and per-sample recording (`run_closed_loop(...,
+preview=True, record=True)`): the filter's estimate, innovation, and one-step
+predicted measurement, the regulator's planned input and predicted output
+horizons, and the stationary filter's constant uncertainty measures (filtered
+covariance, innovation covariance, and the prediction `tube` propagated over
+the horizon). `simulate` runs the experiment, `write_csvs` exports
+`*_{series,horizon,meta}.csv`, and `animate` renders those CSVs to mp4
+(H.264 via the `imageio-ffmpeg` bundled ffmpeg, installed with uv; GIF via
+Pillow if unavailable) - so re-rendering never re-simulates. The four panels
+show both tank levels (reference, true level, measurements, KF estimate with
++-2 sigma band, prediction with its uncertainty tube, and the previewed
+reference window), the applied/planned pump flows, and the true vs estimated
+F3/F4 inflows (the offset-free bias states; flat for the standard systems).
+Artifacts: `results/anim_<plant>_<system>_{series,horizon,meta}.csv`,
+`results/anim_<plant>_<system>.mp4` for all four design systems on the
+nonlinear plant (paired seed), plus two snapshot frames of the offset-free
+run. A `check()` verifies determinism with recording, that preview is
+bit-identical under a constant reference, the tube properties, and the CSV
+round-trip.
+
+```bash
+.venv/bin/python problem11/animation.py
+```
+
 ## Migration mapping and deliberate corrections
 
 Sources are from `../../MPC/four-tank-model`; the source directory is untouched.
