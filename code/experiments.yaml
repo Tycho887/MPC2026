@@ -119,20 +119,17 @@ problem_12:
 # Problem 13: Economic Linear MPC & Nonlinear MPC
 # ---------------------------------------------------------------------------
 problem_13:
-  Ts: 5.0
-  t_end: 1200.0
-  N: 30
-  z_min_econ: [12.0, 12.0]              # Minimum required heights in lower tanks [cm]
-  cost_c_schedule:                      # Time-varying unit pumping cost c(t)
-    - {t: 0.0,   c: [1.0, 1.0]}
-    - {t: 400.0, c: [3.0, 3.0]}         # Peak tariff window
-    - {t: 800.0, c: [1.0, 1.0]}
-  linear_empc:
-    estimator: "kalman_filter"
-    slack_l1: [1000.0, 1000.0]
-  nonlinear_empc:
-    estimator: "cd_ekf"
-    slack_l1: [1000.0, 1000.0]
+  horizon_hours: 168           # one market hour per Problem 2 lab sample
+  simulation_hours: 168
+  equivalent_head_m: 100
+  efficiency: 0.95
+  # DKK/kWh, repeating every 24 market hours
+  tariff: [{hour: 0, price: 0.25}, {hour: 6, price: 0.75}, {hour: 16, price: 1.50}, {hour: 22, price: 0.75}]
+  regulated_band_cm: [12, 50]
+  pump_ramp: 100               # cm³/s per sample
+  fee_multipliers: [0.1, 0.3, 1, 3, 10]
+  excursion_target_cm: 1
+  seed: 132026
 
 # ---------------------------------------------------------------------------
 # Problem 14: Summary Comparison Selection

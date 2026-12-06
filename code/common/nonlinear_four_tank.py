@@ -37,6 +37,7 @@ class FourTankModel:
         # Finite derivative at an empty tank and exactly zero outflow there.
         root_h = ca.fmax(h, 0) / ca.sqrt(ca.fmax(h, 1e-8))
         q = a * ca.sqrt(2 * gravity) * root_h
+        self.outflow = ca.Function("outflow", [m, hydraulic], [q])
         drains, _, inflows = routing()
         feeds = ca.vertcat(gamma[0]*u[0], gamma[1]*u[1],
                            (1-gamma[1])*u[1], (1-gamma[0])*u[0]) + inflows @ d
