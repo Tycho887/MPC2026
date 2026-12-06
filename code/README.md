@@ -85,6 +85,67 @@ responds to an upcoming step. The benchmark supplies the current reference.
 The CSV recordings can be rendered offline. Use `--help` to select another
 controller, plant, or individual design.
 
+## Problem 12 nonlinear MPC
+
+From `code/`, run the full experiment with a local MATLAB Engine, or render the
+saved records offline. The MP4 writer uses a system FFmpeg or the
+`imageio-ffmpeg` Python package.
+
+```sh
+uv sync --locked
+uv pip install 'matlabengine>=26.1,<26.2' imageio-ffmpeg  # MATLAB R2026a
+.venv/bin/python problem12/run.py
+.venv/bin/python problem12/run.py --render-only
+```
+
+The MATLAB plant advances the Problem 2 Euler–Maruyama mass balance. Only the
+two noisy lower-tank heights enter the Python observers. Independent pump
+excitations at known mean inflows produce training and validation records.
+PEM minimizes the joint Gaussian negative log likelihood of one-step
+innovations, including their covariance, with two initial parameter guesses.
+It fits four outlet areas, two pump splits, the shared upper-tank diffusion
+in cm³/√s, and the shared sensor standard deviation in cm. Each candidate
+starts at its equilibrium for the known initial flows.
+
+In feedback the CD-EKF estimates all four masses and both mean inflows.
+The latter use Problem 6's bias random walk, converted from per-sample
+standard deviation to continuous intensity. The CasADi/IPOPT multiple-shooting
+controller uses the fitted hydraulics, current setpoint and estimated mean
+inflows over the 20-stage horizon. Its pump limits, fixed soft height band,
+slack penalties and tracking weights match the Problem 10 linear regulator.
+The two controllers replay the first paired Problem 11 seed on separate
+trajectories of the nonlinear MATLAB plant. The baseline uses the analytical
+offset-free linear design.
+
+Results are written to `problem12/results/` (override with `--out`).
+
+- `open_loop_estimator.pdf` compares the CD-EKF with hidden MATLAB heights.
+  `estimator.pdf` also shows the estimated mean inflows during feedback.
+- `parameter_errors.csv` reports signed and percentage errors against the
+  YAML values. The approximate standard errors use the Hessian in log
+  coordinates. The weak-identification flag marks a near-optimal start
+  differing by over 10% within 1.92 NLL units, an approximate 95% uncertainty
+  factor above 1.5, or poorly conditioned curvature or a split at its limit.
+  `validation.pdf` and `validation_metrics.csv` compare held-out priors,
+  prediction RMSE, and mean joint NLL.
+- `trajectories.pdf` and `nmpc.mp4` show the four heights and two pumps.
+  `performance.csv` gives per-tank tracking RMSE, final offset (reference
+  minus height over the last 10% of samples), realized band violations and
+  the maximum predicted slack. Each figure also has a PNG version.
+- `identification.npz` and `closed_loop.npz` contain the numeric records,
+  seeds, fit diagnostics and horizons. Each closed-loop horizon starts from
+  the posterior at sample `k`. Its input column 0 is the applied flow and its
+  first predicted output corresponds to sample `k+1`.
+
+Check the records and replay the MATLAB plant with the saved pump inputs:
+
+```sh
+.venv/bin/python checks/validateProblem12.py --results problem12/results --matlab
+```
+
+The earlier standalone `part2.py`, `part3.py`, and `part4.py` exercises use
+a Python inflow-random-walk simulation and its own six-parameter archive.
+
 <!-- # Model Predictive Control — 02619
 
 MATLAB experiments for the modified four-tank system. The assignment is in

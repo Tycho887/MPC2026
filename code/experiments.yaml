@@ -99,28 +99,21 @@ problem_11:
 # Problem 12: Nonlinear MPC (CD-EKF, PEM, Bound-Constrained NMPC)
 # ---------------------------------------------------------------------------
 problem_12:
-  cd_ekf_12_2:
-    Ts: 5.0
-    Q_c: [25.0, 25.0]
-    R_v: [0.04, 0.04]
   pem_12_3:
-    Ts: 5.0
-    t_end: 1000.0
-    estimated_params: ["gamma1", "gamma2"]
-    theta_init: [0.5, 0.5]
+    train_seed: 45
+    validation_seed: 99
+    train_intervals: 2400
+    validation_intervals: 240
+    excitation_amplitude: [130, 130]  # independent pump changes around equilibrium [cm³/s]
+    hold_intervals: [5, 24]
+    # a1..a4 [cm²], gamma1..gamma2, mass-SDE volume diffusion, sensor SD [cm]
+    starting_points:
+      - [1.0, 1.4, 0.95, 1.45, 0.52, 0.58, 2.0, 0.8]
+      - [1.4, 1.0, 1.45, 0.95, 0.68, 0.75, 10.0, 0.35]
   exp_6:
-    label: "Bound-Constrained NMPC on Nonlinear Plant"
-    mpc_type: "nmpc_bound_constrained"
-    model_source: "nonlinear_sde"
-    plant: "nonlinear_sde"
-    Ts: 5.0
-    t_end: 900.0
-    N: 20
-    Q_z: [10.0, 10.0]
-    R_u: [0.01, 0.01]
-    S_du: [0.1, 0.1]
-    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
-    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
+    label: "Soft-output-constrained NMPC on nonlinear MATLAB SDE"
+    linear_comparison: "P5 analytic + offset-free"
+    controller: 10  # Problem 11 replay uses Problem 10 bounds and weights
 
 # ---------------------------------------------------------------------------
 # Problem 13: Economic Linear MPC & Nonlinear MPC

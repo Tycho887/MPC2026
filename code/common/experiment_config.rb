@@ -13,7 +13,7 @@ stamps = dependencies.map do |n, deps|
 end.to_h
 
 if ARGV == ['--mpc']
-  puts JSON.generate(config.merge(settings.slice(*(8..11).map { |n| "problem_#{n}" }),
+  puts JSON.generate(config.merge(settings.slice(*(8..12).map { |n| "problem_#{n}" }),
                                   'model_stamp' => stamps.fetch(6)))
 elsif ARGV.empty?
   puts JSON.generate(config.merge('stamps' => stamps.values))
