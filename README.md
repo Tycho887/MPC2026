@@ -1,3 +1,7 @@
+# NOTE FOR AGENTS
+
+I have defined a guide.md for most problems where I've noticed poor writing styles and unnecessary software structures.
+
 # MPC 2026 report monorepo
 
 The repository is imported directly into Overleaf. The main LaTeX document is
@@ -13,41 +17,28 @@ document in Overleaf and use the pdfLaTeX compiler.
 | `code/` | MATLAB shared functions, problem experiments, and validation checks |
 | `documents/` | Exam assignment PDF |
 
-## Run MATLAB experiments
+## Reproduce Problems 2–6
 
-From the repository root in MATLAB:
+Edit [code/experiments.yaml](code/experiments.yaml). From the repository root in MATLAB, run all five chapters or a single experiment.
 
 ```matlab
-run('code/problem02/simulate.m')
-run('code/problem03/simulate.m')
-run('code/problem04/simulate.m')
+run('code/run_experiments.m')
+run('code/problem03/run.m')
 ```
 
-Results are saved under `code/problemXX/results/` (ignored by Git). Existing
-results were copied from the pre-merge workspace. See [code/README.md](code/README.md)
-for model interfaces, toolbox requirements, and experiment coverage.
+MATLAB with Control System Toolbox and Ruby with its standard YAML library are required. Each run saves trajectories in the chapter’s ignored `results/experiment.mat` and publishes its figures and computed table directly to `tex/chapters/results/`. The standalone entries compute their model dependencies from the current configuration. See [the experiment interfaces](code/README.md).
 
-To validate:
+To check the numerical results and the full experiment chain:
 
 ```matlab
 addpath('code/checks')
-validateMigration
-validateMigration(true) % also checks entry scripts and exported artifacts
+validateMigration(true)
+validateDiscretization(true)
 ```
 
-## Build and update the report
+## Build the report
 
-Overleaf builds from the committed sources and figure snapshots; MATLAB is not
-needed to compile the report. For a local build, run from the repository root:
-
-```sh
-latexmk -pdf mainReport.tex
-```
-
-To update simulation figures, copy the selected PDFs from
-`code/problemXX/results/` into `tex/chapters/results/problemXX/`, review them,
-and commit them before syncing to Overleaf. The report always uses these
-snapshots so local and Overleaf builds use the same figures.
+From the repository root, run `latexmk -pdf mainReport.tex`. The latexmk configuration reads the YAML before pdfLaTeX runs. In Chapters 2–6, use `\ExpValue{problem_2.sensor_sd}` (or another configuration path) for experiment settings and load computed numbers from the chapter’s generated table. A configuration mismatch identifies the chapter that needs a rerun. Sync the YAML, report PDFs, tables and configuration stamps together for Overleaf.
 
 ## Migration
 
@@ -55,6 +46,4 @@ The merged report remains the authoritative text. Earlier problem 2 and 3 TeX
 drafts are preserved in `tex/drafts/pre-merge/` for reference and are not included
 in the report build. MATLAB files, existing experiment results, and the assignment
 were copied from `MPC-Exam-pre-merge` without importing its nested Git repository.
-The MATLAB validation reference path was adjusted for `code/`.
-`MPC` and `MPC-Exam-pre-merge` remain untouched; the monorepo does not require them
-except for optional validation comparisons with the original lecture code.
+The current experiments and validation checks run entirely from this repository.

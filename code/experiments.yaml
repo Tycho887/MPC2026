@@ -1,0 +1,194 @@
+# Inputs to the modified four-tank experiments. Units: cm, g, s.
+fourtank_constants:
+  A: [380.1327, 380.1327, 380.1327, 380.1327] # cm^2
+  a: [1.2272, 1.2272, 1.2272, 1.2272]         # cm^2
+  gamma: [0.6, 0.7]
+  g: 981
+  rho: 1
+  u_min: [0, 0]          # cm^3/s
+  u_max: [1000, 1000]
+  z_min: [0, 0, 0, 0]
+  z_max: [60, 60, 60, 60]
+  steady_state:
+    u_bar: [300, 300]    # cm^3/s
+    d_bar: [20, 20]
+
+# ---------------------------------------------------------------------------
+# Problem 1: Control Structure
+# ---------------------------------------------------------------------------
+problem_1:
+  states: ["m1", "m2", "m3", "m4"]      # Tank liquid masses
+  measurements_y: ["z1", "z2"]          # Measured lower tank levels
+  manipulated_u: ["F1", "F2"]           # Pump flow rates
+  unmeasured_d: ["F3", "F4"]            # Stochastic unmeasured inflows
+  controlled_z: ["z1", "z2"]            # Controlled lower tank levels
+  setpoints_z_bar: [15.0, 15.0]         # Desired steady-state levels [z1_bar, z2_bar] [cm]
+
+# Problems 2–6 share this operating point, clock, excitation and noise.
+problem_2:
+  Ts: 5                  # sensor, controller and held-disturbance interval [s]
+  dt_sde: 0.1            # Euler–Maruyama step [s]
+  t_end: 1200
+  seed: 100
+  pump_step_times: [200, 600]    # one event per pump [s]
+  pump_step_percent: 10          # relative to each nominal pump flow
+  held_flow_sd: 5                # each inflow [cm^3/s]
+  diffusion: 5                   # each Wiener input [cm^3/s^(1/2)]
+  sensor_sd: 0.5                 # each lower-tank sensor [cm]
+
+problem_3:
+  controllers: [P, PI, PIDF]     # MATLAB pidtune types; PIDF has a filtered derivative
+  crossover: 0.02                # common design bandwidth [rad/s]
+
+problem_4:
+  step_scales: [1, 2.5, 5]       # multiply Problem 2 pump increment
+  noise_scales: [0.5, 1, 2]      # multiply both SDE and measurement standard deviations
+  fit_step_index: 2              # one-based index into step_scales
+  fit_noise_index: 2
+  baseline_window: 50            # seconds immediately preceding the isolated step
+
+problem_5:
+  n_markov: 60                   # H_0 through H_(n-1), shared with Problem 4
+
+problem_6:
+  bias_times: [300, 550]         # one persistent change per unmeasured inflow [s]
+  bias_steps: [15, -10]          # cm^3/s
+  bias_walk_sd: 1                # bias increment per sample [cm^3/s]
+  mass_prior_sd: 400             # analytical mass coordinates [g]
+  identified_prior_sd: 1         # identified realization coordinates
+  bias_prior_sd: 10              # cm^3/s
+  bias_window: 150               # final prediction-bias averaging window [s]
+
+# ---------------------------------------------------------------------------
+# Problems 7–11: QP Interface & Linear MPC Closed-Loop Benchmarks
+# ---------------------------------------------------------------------------
+problem_7:
+  solver: "quadprog"
+  tol: 1.0e-8
+
+problem_8:                              # Unconstrained MPC
+  Ts: 5.0
+  N: 20
+  Q_z: [10.0, 10.0]
+  R_u: [0.01, 0.01]
+  S_du: [0.1, 0.1]
+
+problem_9:                              # Input-Constrained MPC
+  Ts: 5.0
+  N: 20
+  Q_z: [10.0, 10.0]
+  R_u: [0.01, 0.01]
+  S_du: [0.1, 0.1]
+  du_min: [-50.0, -50.0]
+  du_max: [50.0, 50.0]
+
+problem_10:                             # Input- and Soft-Output-Constrained MPC
+  Ts: 5.0
+  N: 20
+  Q_z: [10.0, 10.0]
+  R_u: [0.01, 0.01]
+  S_du: [0.1, 0.1]
+  du_min: [-50.0, -50.0]
+  du_max: [50.0, 50.0]
+  z_soft_min: [10.0, 10.0]
+  z_soft_max: [25.0, 25.0]
+  slack_l1: [100.0, 100.0]
+  slack_l2: [500.0, 500.0]
+
+# Named closed-loop runs (uniform schema for side-by-side comparison)
+problem_11:
+  exp_1:
+    label: "Unconstrained LMPC on Nonlinear Plant"
+    mpc_type: "unconstrained"           # problem_8
+    model_source: "prob5_lin"
+    plant: "nonlinear_sde"
+    Ts: 5.0
+    t_end: 900.0
+    N: 20
+    Q_z: [10.0, 10.0]
+    R_u: [0.01, 0.01]
+    S_du: [0.1, 0.1]
+    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
+    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
+  exp_2:
+    label: "Input-Constrained LMPC on Nonlinear Plant"
+    mpc_type: "input_constrained"       # problem_9
+    model_source: "prob5_lin"
+    plant: "nonlinear_sde"
+    Ts: 5.0
+    t_end: 900.0
+    N: 20
+    Q_z: [10.0, 10.0]
+    R_u: [0.01, 0.01]
+    S_du: [0.1, 0.1]
+    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
+    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
+  exp_3:
+    label: "Soft-Constrained LMPC on Nonlinear Plant"
+    mpc_type: "soft_constrained"        # problem_10
+    model_source: "prob5_lin"
+    plant: "nonlinear_sde"
+    Ts: 5.0
+    t_end: 900.0
+    N: 20
+    Q_z: [10.0, 10.0]
+    R_u: [0.01, 0.01]
+    S_du: [0.1, 0.1]
+    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
+    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
+
+# ---------------------------------------------------------------------------
+# Problem 12: Nonlinear MPC (CD-EKF, PEM, Bound-Constrained NMPC)
+# ---------------------------------------------------------------------------
+problem_12:
+  cd_ekf_12_2:
+    Ts: 5.0
+    Q_c: [25.0, 25.0]
+    R_v: [0.04, 0.04]
+  pem_12_3:
+    Ts: 5.0
+    t_end: 1000.0
+    estimated_params: ["gamma1", "gamma2"]
+    theta_init: [0.5, 0.5]
+  exp_6:                                # Shares scenario/weights with problem_11.exp_2 for direct NMPC vs LMPC comparison
+    label: "Bound-Constrained NMPC on Nonlinear Plant"
+    mpc_type: "nmpc_bound_constrained"
+    model_source: "nonlinear_sde"
+    plant: "nonlinear_sde"
+    Ts: 5.0
+    t_end: 900.0
+    N: 20
+    Q_z: [10.0, 10.0]
+    R_u: [0.01, 0.01]
+    S_du: [0.1, 0.1]
+    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
+    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
+
+# ---------------------------------------------------------------------------
+# Problem 13: Economic Linear MPC & Nonlinear MPC
+# ---------------------------------------------------------------------------
+problem_13:
+  Ts: 5.0
+  t_end: 1200.0
+  N: 30
+  z_min_econ: [12.0, 12.0]              # Minimum required heights in lower tanks [cm]
+  cost_c_schedule:                      # Time-varying unit pumping cost c(t)
+    - {t: 0.0,   c: [1.0, 1.0]}
+    - {t: 400.0, c: [3.0, 3.0]}         # Peak tariff window
+    - {t: 800.0, c: [1.0, 1.0]}
+  linear_empc:
+    estimator: "kalman_filter"
+    slack_l1: [1000.0, 1000.0]
+  nonlinear_empc:
+    estimator: "cd_ekf"
+    slack_l1: [1000.0, 1000.0]
+
+# ---------------------------------------------------------------------------
+# Problem 14: Summary Comparison Selection
+# ---------------------------------------------------------------------------
+problem_14:
+  report_comparison_runs:
+    - "problem_11.exp_1"
+    - "problem_11.exp_2"
+    - "problem_11.exp_3"
+    - "problem_12.exp_6"

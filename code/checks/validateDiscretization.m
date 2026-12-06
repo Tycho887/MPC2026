@@ -9,9 +9,8 @@ existingFigures = findall(groot,'Type','figure');
 cleanup = onCleanup(@() restoreSession(oldDirectory,oldPath,visibility,existingFigures));
 addpath(fullfile(root,'common'));
 set(groot,'DefaultFigureVisible','off');
-p = fourTankParameters();
-op = fourTankSteadyState([300;300],[20;20],p);
-continuous = linearizeFourTank(op,p);
+c = experimentConfig(); p = c.p; op = c.op;
+continuous = FourTankSystem.linearize(op,p);
 continuous.Cz = continuous.C;
 
 for Ts = [0.5 4]
@@ -61,7 +60,7 @@ catch exception
 end
 
 % Problem 4's continuous transfer-function path retains its previous behavior.
-[~,G] = fourTankTransferFunctions(continuous);
+[~,G] = FourTankSystem.transferFunctions(continuous);
 markov = markovParameters(G,Ts,60);
 previous = minreal(ss(c2d(G,Ts,'zoh')),1e-8);
 assert(isequal(markov.system.A,previous.A));
@@ -76,17 +75,15 @@ if includeEntryScript
         else
             cd(fileparts(root)); run(fullfile(directory,'problem5_4.m'));
         end
-        assert(problem05Results.differences.H<1e-10);
-        saved = load(fullfile(directory,'results','discretization.mat'));
-        assert(isequal(saved.result.zoh.markov.H,problem05Results.zoh.markov.H));
-        for extension = {'png','pdf'}
-            artifact = dir(fullfile(directory,'results',['discretization_01.' extension{1}]));
-            assert(isscalar(artifact) && artifact.bytes>0);
-        end
-        assert(numel(findall(problem05Figures,'Type','axes'))==4);
-        close(problem05Figures);
+        saved = load(fullfile(directory,'results','experiment.mat'));
+        assert(saved.result.zohError<1e-10);
+        checkStep(saved.result.markov);
+        artifact = fullfile(root,'..','tex','chapters','results','problem05','model_comparison.pdf');
+        assert(isfile(artifact));
+        current = findall(groot,'Type','figure');
+        close(current(~ismember(current,existingFigures)));
     end
-    fprintf('Problem 5 entry script and MAT/PNG/PDF exports passed from root and locally.\n');
+    fprintf('Problem 5 root/local entry and report figure checks passed.\n');
 end
 fprintf('Discretization and Markov numerical checks passed.\n');
 end

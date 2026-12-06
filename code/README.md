@@ -1,4 +1,37 @@
-# Model Predictive Control — 02619
+# Experiments for Problems 2–6
+
+The input settings and units are in [experiments.yaml](experiments.yaml). From the repository root, run `run('code/run_experiments.m')` in MATLAB. To reproduce an individual chapter, run its `code/problemXX/run.m`. The experiment requires MATLAB with Control System Toolbox and Ruby with the standard Psych and JSON libraries on the command path.
+
+The three plant entry points share [FourTankSystem.m](common/FourTankSystem.m). Its methods contain the routing matrices, mass balance, output and sensor equations, equilibrium, and Jacobians. For example, `FourTankSystem.steadyState(u,d,p)` returns the equilibrium for a pair of pump and disturbance flows. [ExperimentReport.m](common/ExperimentReport.m) handles figures, LaTeX tables, and report exports. The channel-fitting routines live with Problem 4 in [identifiedModel.m](problem04/identifiedModel.m).
+
+| Chapter | Source and reuse |
+| --- | --- |
+| 2 | The deterministic, held-flow and SDE MATLAB plants in `common/` advance one sample from absolute masses, pump flows and disturbance means. They return the next masses, noisy measurements, true lower levels and interval-average disturbances. |
+| 3 | Calls the Problem 5 analytical builder, derives level setpoints from the Problem 2 pump schedule, and applies each measured-feedback controller to the held-flow plant. |
+| 4 | Isolates one pump, scales its step and the noise, then fits the four normalized responses. `identifiedModel` reproduces the selected fit from YAML independently of figure generation. |
+| 5 | Compares the analytical and identified gains, pole times and discrete impulse coefficients. |
+| 6 | Compares static and dynamic filters using analytical and identified designs, with ordinary and disturbance-augmented estimates on paired linear and nonlinear records. |
+
+`results/experiment.mat` in each problem directory contains the configuration and numerical records as `result`. The chapter entries also write the report PDFs, computed table and configuration stamp under `tex/chapters/results/problemXX/`.
+
+## Python closed-loop plant
+
+Install the MATLAB Engine matching your local MATLAB release into the Python environment. For MATLAB R2026a and this project's Python 3.12, from `code/` run `uv pip install 'matlabengine>=26.1,<26.2'`.
+
+```python
+import matlab.engine
+from common.matlab2python import MatlabPlant
+
+with matlab.engine.start_matlab() as engine:
+    plant = MatlabPlant(engine, "held")  # also "deterministic" or "sde"
+    y, z = plant.measure()              # physical levels in cm
+    # In each closed-loop sample, supply the controller's applied pump flows.
+    y, z = plant.step([300, 300])       # cm³/s
+```
+
+An engine session can serve several plant instances. Each instance starts from the YAML equilibrium and uses MATLAB's seeded draws for the configured duration. The Python controller receives the noisy measurement; `z` is available for evaluation. Run `.venv/bin/python checks/validateMatlabPlant.py` after the experiments to replay the open-loop records and the P controller's measured-feedback rollout.
+
+<!-- # Model Predictive Control — 02619
 
 MATLAB experiments for the modified four-tank system. The assignment is in
 [../documents/MPCexam2026.pdf](../documents/MPCexam2026.pdf).
@@ -344,4 +377,4 @@ The extended check writes the usual ignored results and temporarily hides and
 closes only the figures created during validation. Optional reference comparisons
 use the old scripts when `../../MPC/four-tank-model` is available. Expected changes
 from corrected feedback, gains, and noise settings are not required to match
-legacy trajectories.
+legacy trajectories. -->

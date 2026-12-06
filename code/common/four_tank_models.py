@@ -7,7 +7,7 @@ Two linear deviation models from the report, exposed as plain numpy matrices:
   cross channel.
 - ``analytic_model``: 4-state mass-deviation model from the Problem 5
   analytic linearization (Section 5.1) at the u0 = [300;300],
-  d0 = [20;20] operating point (same as linearizeFourTank.m).
+  d0 = [20;20] operating point (same as FourTankSystem.linearize).
 
 Each builder returns a standard model (pump input u = [F1,F2], disturbance
 input d = [F3,F4], output y = [h1,h2]) or, with ``augmented=True``, the
@@ -38,7 +38,7 @@ try:
 except ImportError:  # common/ itself on sys.path
     from MPC import NormalForm, RegulatorSpec
 
-# Physical parameters (fourTankParameters.m); units cm, g, s.
+# Physical parameters (experiments.yaml); units cm, g, s.
 OUTLET_AREA = 1.2272            # a_i [cm^2]
 TANK_AREA = 380.1327            # A_i [cm^2]
 GAMMA = np.array([0.6, 0.7])    # pump fractions to the lower tanks
@@ -114,7 +114,7 @@ class StateSpaceModel:
 
 
 def routing() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Drainage, pump and disturbance routing matrices (fourTankRouting.m)."""
+    """Drainage, pump and disturbance routing matrices (FourTankSystem.routing)."""
     Q = np.array([[-1.0, 0.0, 1.0, 0.0],
                   [0.0, -1.0, 0.0, 1.0],
                   [0.0, 0.0, -1.0, 0.0],
@@ -129,7 +129,7 @@ def routing() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 def steady_state(u: np.ndarray = U0, d: np.ndarray = D0,
                  outlet_areas=OUTLET_AREA) -> OperatingPoint:
-    """Equilibrium for constant pump and disturbance flows (fourTankSteadyState.m)."""
+    """Equilibrium for constant pump and disturbance flows (FourTankSystem.steadyState)."""
     Q, U, D = routing()
     q = np.linalg.solve(Q, -(U @ u + D @ d))
     h = (q / outlet_areas) ** 2 / (2.0 * GRAVITY)
@@ -290,7 +290,7 @@ def design_systems(Ts: float = TS_DEFAULT) -> tuple[DesignSystem, ...]:
 # ---------------------------------------------------------------------------
 
 class NonlinearFourTankPlant:
-    """Nonlinear four-tank SDE plant: port of fourTankDynamics.m with the
+    """Nonlinear four-tank SDE plant: port of FourTankSystem.drift with the
     SDE convention of simulateFourTank.m (constant diffusion, so the update
     is Euler-Maruyama with nonnegative-mass projection).
 

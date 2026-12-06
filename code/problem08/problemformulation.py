@@ -65,6 +65,10 @@ def run_single_pass(spec):
     return t, setpoint, states, inputs
 
 
+# This is the type of check that we do not need in an acedemic setting.
+# If the user defines a wrong type, the code should fail.
+# 
+
 def check(systems, spec, states, inputs):
     """Cross-checks for the single pass (run on every execution)."""
     nf = systems[0].model

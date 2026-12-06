@@ -3,7 +3,6 @@
 \section{Linear State Space Models}
 \label{sec:6_1}
 
-% TODO markers: operating point, T_s, sigma values, Problem 4 noise terms.
 
 A linear state space model in discrete time has the form
 
@@ -128,7 +127,6 @@ Applying the zero-order-hold formula to $(A_c,B_c)$ gives
 
 where $C_z=C$, because the measured and the controlled variables are both $h_1$ and $h_2$.
 
-% TODO: noise and disturbance terms for the Problem 4 model (G, R_ww, R_vv),
 
 \subsection{Problem 5 models}
 \label{sec:ss61-p5}
@@ -443,3 +441,26 @@ To achieve offset free estimation, it is assumed that ($C$,$A$) is detectable an
         A & B_2
     \end{bmatrix} \right)
 \end{align}
+\section{Filter experiments}
+\begin{table}[htbp]\centering
+\caption{Filter priors and disturbance-step settings. The process and sensor amplitudes are those of Problem 2.}
+\begin{tabular}{lr}
+Parameter & Value \\\hline
+Inflow bias event times (s) & \ExpValue{problem_6.bias_times} \\
+Inflow bias increments (cm$^3$/s) & \ExpValue{problem_6.bias_steps} \\
+Bias random-walk SD per sample (cm$^3$/s) & \ExpValue{problem_6.bias_walk_sd} \\
+Initial mass SD (g) & \ExpValue{problem_6.mass_prior_sd} \\
+Initial identified-state SD & \ExpValue{problem_6.identified_prior_sd} \\
+Initial inflow bias SD (cm$^3$/s) & \ExpValue{problem_6.bias_prior_sd} \\
+Final bias window (s) & \ExpValue{problem_6.bias_window} \\
+\end{tabular}
+\end{table}
+\begin{table}[htbp]\centering
+\caption{Pairs give lower-tank 1 and 2 errors in cm. RMSE uses filtered levels without disturbance steps. Bias is the final-window mean one-step prediction minus truth after the steps, for the ordinary and augmented filters.}\label{tab:p6-results}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\input{tex/chapters/results/problem06/table}
+\end{table}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{tex/chapters/results/problem06/filter_comparison.pdf}
+\caption{One-step level predictions and estimated inflow biases on the nonlinear held-disturbance plant with the analytical filter design.}\label{fig:p6-filters}
+\end{figure}

@@ -22,3 +22,6 @@ matlab_crash_dump.*
 *.ind
 *.synctex.gz
 /mainReport.pdf
+
+/experiment-values.tex
+__pycache__/
