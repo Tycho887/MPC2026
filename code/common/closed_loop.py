@@ -76,8 +76,8 @@ def _filter_uncertainty(controller) -> dict:
     tube = np.zeros((model.nz, N))
     P_j = P_filt
     for j in range(N):
-        tube[:, j] = np.sqrt(np.maximum(np.diag(model.Cz @ P_j @ model.Cz.T), 0.0))
         P_j = model.A @ P_j @ model.A.T + Q
+        tube[:, j] = np.sqrt(np.maximum(np.diag(model.Cz @ P_j @ model.Cz.T), 0.0))
     return {"sig_x": sig_x, "sig_y": sig_y, "sig_innov": sig_innov, "tube": tube}
 
 
@@ -119,67 +119,74 @@ def run_closed_loop(
         predicted output horizons (physical units), and the constant
         uncertainty measures of the stationary filter (_filter_uncertainty).
     """
-    reference = np.atleast_2d(np.asarray(reference, dtype=float))
-    nz, T = reference.shape[0], reference.shape[1] - 1
-    nu, ny, nx = controller.model.nu, controller.model.ny, controller.model.nx
-    N, nw = controller.spec.N, controller.model.nw
+    return run_closed_loops([controller], plant, reference, Ts, u_limits,
+                            [meta or {}], preview, record)[0]
 
-    z = np.zeros((nz, T + 1))
-    y = np.zeros((ny, T + 1))
-    u = np.zeros((nu, T))
-    x_hat = np.zeros((nx, T + 1))
+
+def _trajectory(controller, reference, Ts, meta, record):
+    m, N = controller.model, controller.spec.N
+    samples = reference.shape[1]
+    T = samples - 1
+    result = ClosedLoopResult(t=np.arange(samples)*Ts, r=reference, meta=dict(meta),
+                              z=np.empty((m.nz, samples)), y=np.empty((m.ny, samples)),
+                              u=np.empty((m.nu, T)), x_hat=np.empty((m.nx, samples)))
     if record:
-        w_hat = np.zeros((nw, T))
-        innovation = np.zeros((ny, T))
-        y_pred = np.zeros((ny, T))
-        z_pred = np.zeros((nz, N, T))
-        u_pred = np.zeros((nu, N, T))
-
-    y_k, z_k = plant.measure()
-    for k in range(T):
-        z[:, k] = z_k
-        y[:, k] = y_k
-
-        controller.correct(y_k)                     # deviation + static Kalman update
-        x_hat[:, k] = controller.kf.x_hat           # filtered estimate x_{k|k}
-        if preview:                                 # reference window k+1..k+N
-            window = reference[:, k + 1:k + 1 + N]
-            if window.shape[1] < N:
-                window = np.pad(window, ((0, 0), (0, N - window.shape[1])),
-                                mode="edge")
-            R_k = window.T.reshape(-1)              # [r(k+1); r(k+2); ...; r(k+N)]
-        else:
-            R_k = reference[:, k]
-        u_k = controller.regulate(R_k=R_k)          # QP solve, back in physical units
-        if u_limits is not None:
-            u_k = np.clip(u_k, u_limits[:, 0], u_limits[:, 1])
-        u[:, k] = u_k
-        if record:
-            w_hat[:, k] = controller.kf.w_hat
-            innovation[:, k] = controller.kf.innovation
-            y_pred[:, k] = controller.kf.y_pred + controller.model.y_s
-            sol = controller.last_solution
-            u_pred[:, :, k] = sol.U.reshape(N, nu).T + controller.model.u_s[:, None]
-            z_pred[:, :, k] = sol.Z.reshape(N, nz).T + controller.model.z_s[:, None]
-        controller.predict(u_k)                     # observer prior with the applied input
-
-        y_k, z_k = plant.step(u_k)
-    z[:, T] = z_k
-    y[:, T] = y_k
-    x_hat[:, T] = controller.kf.x_pred              # final one-step prediction
-
-    t = np.arange(T + 1) * Ts
-    result = ClosedLoopResult(t=t, z=z, y=y, u=u, r=reference, x_hat=x_hat,
-                              meta=dict(meta or {}))
-    if record:
-        result.w_hat = w_hat
-        result.innovation = innovation
-        result.y_pred = y_pred
-        result.z_pred = z_pred
-        result.u_pred = u_pred
-        for key, val in _filter_uncertainty(controller).items():
-            setattr(result, key, val)
+        result.w_hat = np.empty((m.nw, T))
+        result.innovation = np.empty((m.ny, T))
+        result.y_pred = np.empty((m.ny, T))
+        result.z_pred = np.empty((m.nz, N, T))
+        result.u_pred = np.empty((m.nu, N, T))
+        for key, value in _filter_uncertainty(controller).items():
+            setattr(result, key, value)
     return result
+
+
+def run_closed_loops(controllers, plant, reference, Ts, u_limits, metadata,
+                     preview=False, record=False):
+    """Advance independent controllers on paired plants, one input column per run.
+
+    SDE plants share the initial measurement and random draws. Feedback, state
+    estimates and pump flows are distinct for each controller. With one controller
+    the plant receives a vector as in run_closed_loop.
+    """
+    reference = np.atleast_2d(np.asarray(reference, dtype=float))
+    T = reference.shape[1] - 1
+    results = [_trajectory(c, reference, Ts, m, record)
+               for c, m in zip(controllers, metadata, strict=True)]
+    y, z = plant.measure()
+    for k in range(T + 1):
+        measurements = np.asarray(y).reshape(controllers[0].model.ny, -1)
+        levels = np.asarray(z).reshape(reference.shape[0], -1)
+        for i, (controller, result) in enumerate(zip(controllers, results)):
+            # The initial equilibrium and sensor draw are common to every run.
+            col = 0 if measurements.shape[1] == 1 else i
+            result.y[:, k], result.z[:, k] = measurements[:, col], levels[:, col]
+            if k == T:
+                result.x_hat[:, k] = controller.kf.x_pred
+                continue
+            controller.correct(result.y[:, k])
+            result.x_hat[:, k] = controller.kf.x_hat
+            target = reference[:, k]
+            N = controller.spec.N
+            if preview:
+                indices = np.minimum(k + np.arange(1, N + 1), T)
+                target = reference[:, indices].T.ravel()
+            u = controller.regulate(target)
+            if u_limits is not None:
+                u = np.clip(u, u_limits[:, 0], u_limits[:, 1])
+            result.u[:, k] = u
+            if record:
+                kf, m, sol = controller.kf, controller.model, controller.last_solution
+                result.w_hat[:, k] = kf.w_hat
+                result.innovation[:, k] = kf.innovation
+                result.y_pred[:, k] = kf.y_pred + m.y_s
+                result.u_pred[:, :, k] = sol.U.reshape(N, m.nu).T + m.u_s[:, None]
+                result.z_pred[:, :, k] = sol.Z.reshape(N, m.nz).T + m.z_s[:, None]
+            controller.predict(u)
+        if k < T:
+            inputs = np.column_stack([r.u[:, k] for r in results])
+            y, z = plant.step(inputs[:, 0] if len(results) == 1 else inputs)
+    return results
 
 
 def compute_metrics(
@@ -187,11 +194,14 @@ def compute_metrics(
     step_index: int,
     tol_rel: float = 0.05,
     tail_fraction: float = 0.1,
+    stop_index: Optional[int] = None,
 ) -> dict:
     """Tracking-performance metrics of one closed-loop run.
 
     All transient metrics are relative to a reference step at ``step_index``;
-    times are seconds after the step. Per output i with step size |dr_i|:
+    times are seconds after the step. stop_index excludes the next reference
+    step from transient metrics. The L2 error and tail offset use the full run.
+    For output i with step size |dr_i|:
 
     - ``t_hit``:    first time z_i enters the band r_i +/- tol_rel*|dr_i|;
     - ``t_settle``: first time z_i enters that band and never leaves it again
@@ -211,7 +221,7 @@ def compute_metrics(
 
     e = r - z                                       # (nz, T+1) tracking error
     step = r[:, step_index] - r[:, step_index - 1]  # per-output step size
-    post = slice(step_index, n_t)
+    post = slice(step_index, stop_index)
     t_step = t[step_index]
 
     t_hit = np.full(nz, np.nan)

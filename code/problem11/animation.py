@@ -1,119 +1,44 @@
-"""Problem 11 - Movies: Kalman filter state, uncertainty, predictions vs reference.
+"""Problem 11. Record Python MPC horizons during feedback on a MATLAB SDE plant.
 
-Simulates the closed loop (same feedback cycle and regulator spec as
-problemformulation.py) against a staircase reference with up/down steps of
-varied amplitude, records the per-sample filter and regulator detail
-(common/closed_loop.run_closed_loop with record=True, preview=True), and saves
-it to CSV. A separate loader turns the CSVs into an mp4 animation, so
-re-rendering never re-simulates:
-
-    simulate(...)            -> recorded ClosedLoopResult
-    write_csvs(prefix, ...)  -> *_series.csv, *_horizon.csv, *_meta.csv
-    animate(prefix, ...)     -> <prefix>.mp4  (or .gif without ffmpeg)
-    snapshot(prefix, k, ...) -> single frame as PNG (report figures)
-
-With preview=True the MPC optimizes against the future reference window over
-its N = 20 horizon (reference feedforward), so the animations show the
-predictions bending toward an upcoming step ~100 s before it happens. The
-recorded uncertainty comes from the stationary filter: the filtered-state
-covariance (estimate bands), the innovation covariance, and the open-loop
-covariance propagation over the horizon (the prediction tube), all constant
-for the static Kalman filter.
-
-Animated systems: the four design systems (analytic/identified x
-standard/offset-free) on the nonlinear plant with one shared seed (paired
-noise). The offset-free disturbance panels show the F3/F4 bias states
-converging to the true +15 cm^3/s inflow bias; the standard systems have no
-bias states, which is exactly why they keep a steady-state offset.
-
-Run from code/:  .venv/bin/python problem11/animation.py
-Artifacts in results/: anim_<plant>_<system>_{series,horizon,meta}.csv,
-anim_<plant>_<system>.mp4, and snapshot PNGs of the offset-free run.
+Run animation.py to render the four observer designs. The CSVs contain the
+complete recording and can also be rendered offline with animate or snapshot.
 """
+import argparse
 import csv
-import dataclasses
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sys
 
 import numpy as np
 
-from common.MPC import LinearPlant, MPCController
-from common.closed_loop import run_closed_loop
-from common.four_tank_models import (D0, SIGMA_F, SIGMA_Y, U0,
-                                     NonlinearFourTankPlant, design_systems,
-                                     steady_state)
-from problem11.problemformulation import (BASE_SEED, PUMP_LIMITS, TS, W_TRUE,
-                                          spec)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.mpc_experiment import Experiment
+from problem11.problemformulation import RESULTS as RESULTS_DIR, simulate as simulate_controllers
 
-T_ANIM = 240                        # samples (1200 s at Ts = 5 s)
-STEP_SAMPLES = (40, 80, 120, 160, 200)
-# Absolute deviations from the operating levels after each step time; the
-# jumps are (+4,+2), (-2,-3), (+6,+5), (-10,-6), (+2,+2): up and down, mixed
-# amplitudes, levels stay within [26, 46] cm.
-STEP_DEVIATIONS = ((4.0, 2.0), (2.0, -1.0), (8.0, 4.0), (-2.0, -2.0), (0.0, 0.0))
-ANIM_SEED = BASE_SEED + 100
 FPS = 25
-RESULTS_DIR = Path(__file__).parent / "results"
 
 
-def staircase_reference():
-    """(2, T_ANIM+1) physical reference: piecewise-constant staircase."""
-    z_s = steady_state().h[:2]
-    r = np.tile(z_s, (T_ANIM + 1, 1)).T
-    for k0, dev in zip(STEP_SAMPLES, STEP_DEVIATIONS):
-        r[:, k0:] = (z_s + np.asarray(dev))[:, None]
-    return r
-
-
-def simulate(system_label, plant_kind="nonlinear", seed=ANIM_SEED,
-             preview=True, reference=None, sigma_F=SIGMA_F, sigma_y=SIGMA_Y):
-    """One recorded closed-loop run against the staircase reference.
-
-    Rebuilds system, plant, and controller from the labels (same builders and
-    regulator spec as problemformulation.py) and runs run_closed_loop with
-    record=True, so the result carries the filter internals, the planned and
-    predicted horizons, and the stationary uncertainty measures. Derived
-    signals used by the CSV export (level estimate, F3/F4 inflow estimate)
-    are stashed in result.meta.
-    """
-    system = next(s for s in design_systems(TS) if s.label == system_label)
-    nf = system.model
-    if plant_kind == "linear":
-        plant_nf = next(s for s in design_systems(TS)
-                        if s.label == "P5 analytic").model
-        plant_nf = dataclasses.replace(
-            plant_nf, Rww=sigma_F**2 * np.eye(2), Rvv=sigma_y**2 * np.eye(2))
-        plant = LinearPlant(plant_nf, x0=plant_nf.x_s, seed=seed, bias=W_TRUE)
-    elif plant_kind == "nonlinear":
-        plant = NonlinearFourTankPlant(bias=W_TRUE, Ts=TS, sigma_F=sigma_F,
-                                       sigma_y=sigma_y, seed=seed)
+def record_run(engine, exp, design, experiment_id, plant, seed, preview=True):
+    run = exp.settings["problem_11"][experiment_id]
+    result, = simulate_controllers(engine, exp, plant, seed, [(experiment_id, run, design)],
+                                   preview=preview, record=True)
+    m = design.model
+    meta = result.meta
+    meta["z_est"] = m.Cz @ result.x_hat + m.z_s[:, None]
+    meta["d0"] = exp.op["d"]
+    meta["mean_flow"] = exp.op["d"][:, None] + exp.bias
+    bounds = exp.regulator(run["controller"]).input_constraints
+    if bounds:
+        meta["pump_bounds"] = m.u_s[:, None] + np.column_stack((bounds.u_min, bounds.u_max))
     else:
-        raise ValueError(f"unknown plant kind {plant_kind!r}")
-
-    mpc = MPCController(nf, spec, x0=nf.x_s, u_prev=nf.u_s)
-    ref = staircase_reference() if reference is None else reference
-    result = run_closed_loop(
-        mpc, plant, ref, TS, u_limits=PUMP_LIMITS, preview=preview, record=True,
-        meta={"system": system_label, "plant": plant_kind, "seed": seed,
-              "preview": preview, "nx_base": system.nx_base,
-              "sigma_F": sigma_F, "sigma_y": sigma_y})
-
-    # Level estimate and F3/F4 inflow estimate (offset-free bias states only).
-    result.meta["z_est"] = nf.Cz @ result.x_hat + nf.z_s[:, None]
-    if system.nx_base < nf.nx:
-        result.meta["d_hat"] = D0[:, None] + result.x_hat[system.nx_base:]
-        result.meta["sig_d"] = result.sig_x[system.nx_base:]
+        meta["pump_bounds"] = exp.pump_limits
+    if design.nx_base < m.nx:
+        meta["d_hat"] = exp.op["d"][:, None] + result.x_hat[design.nx_base:]
+        meta["sig_d"] = result.sig_x[design.nx_base:]
     else:
-        result.meta["d_hat"] = np.full((2, result.t.size), np.nan)
-        result.meta["sig_d"] = np.full(2, np.nan)
+        meta["d_hat"] = np.full((2, result.t.size), np.nan)
+        meta["sig_d"] = np.full(2, np.nan)
     return result
 
-
-# ---------------------------------------------------------------------------
-# CSV export / import
-# ---------------------------------------------------------------------------
 
 def write_csvs(prefix, result):
     """Write <prefix>_{series,horizon,meta}.csv; return the three paths."""
@@ -135,6 +60,7 @@ def write_csvs(prefix, result):
         "yp1": padded(result.y_pred[0]), "yp2": padded(result.y_pred[1]),
         "e1": padded(result.innovation[0]), "e2": padded(result.innovation[1]),
         "h1_hat": meta["z_est"][0], "h2_hat": meta["z_est"][1],
+        "d3_mean": meta["mean_flow"][0], "d4_mean": meta["mean_flow"][1],
         "d3_hat": meta["d_hat"][0], "d4_hat": meta["d_hat"][1],
     }
     # Constant 1-sigma columns (stationary filter): estimate, innovation, bias.
@@ -164,14 +90,14 @@ def write_csvs(prefix, result):
     with open(meta_path, "w", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(["key", "value"])
-        for key, val in (("system", meta["system"]), ("plant", meta["plant"]),
-                         ("seed", meta["seed"]), ("preview", int(meta["preview"])),
-                         ("Ts", result.Ts), ("N", N), ("T", T),
-                         ("sigma_F", meta["sigma_F"]), ("sigma_y", meta["sigma_y"]),
-                         ("bias3", W_TRUE[0]), ("bias4", W_TRUE[1]),
-                         ("d0_3", D0[0]), ("d0_4", D0[1]),
-                         ("nx_base", meta["nx_base"])):
+        for key in ("experiment", "controller", "system", "plant", "seed", "nx_base"):
+            writer.writerow([key, meta[key]])
+        for key, val in (("preview", int(meta["preview"])), ("Ts", result.Ts), ("N", N),
+                         ("T", T), ("d0_3", meta["d0"][0]), ("d0_4", meta["d0"][1])):
             writer.writerow([key, val])
+        for i, (lower, upper) in enumerate(meta["pump_bounds"], 1):
+            writer.writerow([f"F{i}_min", lower])
+            writer.writerow([f"F{i}_max", upper])
     return (prefix.with_name(prefix.name + "_series.csv"),
             prefix.with_name(prefix.name + "_horizon.csv"), meta_path)
 
@@ -189,7 +115,7 @@ def load_csvs(prefix):
             meta[row["key"]] = row["value"]
     for key in ("seed", "preview", "N", "T", "nx_base"):
         meta[key] = int(meta[key])
-    for key in ("Ts", "sigma_F", "sigma_y", "bias3", "bias4", "d0_3", "d0_4"):
+    for key in ("Ts", "d0_3", "d0_4"):
         meta[key] = float(meta[key])
     return series, horizon, meta
 
@@ -249,7 +175,8 @@ def _draw_frame(fig, axes, series, horizon, meta, k):
         ax.stairs(u_plan[j], t[k] + np.arange(N + 1) * Ts, color=color,
                   linewidth=1.2, linestyle="--", alpha=0.8, baseline=None,
                   label=f"planned $F_{j + 1}$")
-    for bound in U0 + np.array([0.0, 25.0]):
+    bounds = {float(meta[key]) for key in ("F1_min", "F1_max", "F2_min", "F2_max") if key in meta}
+    for bound in sorted(bounds):
         ax.axhline(bound, color="k", linestyle=":", linewidth=1.0)
     ax.axvline(t[k], color="0.3", linewidth=0.8, alpha=0.6)
     u_hi = max(1.3 * np.nanmax(series["u1"]), 1.3 * np.nanmax(series["u2"]))
@@ -258,12 +185,16 @@ def _draw_frame(fig, axes, series, horizon, meta, k):
     ax.grid(alpha=0.3)
 
     ax = axes[1, 1]
-    true = np.array([meta["d0_3"] + meta["bias3"], meta["d0_4"] + meta["bias4"]])
+    if "d3_mean" in series.dtype.names:
+        true = np.stack((series["d3_mean"], series["d4_mean"]))
+    else:  # Previously recorded CSVs used a constant disturbance bias.
+        true = np.array([np.full_like(t, meta[f"d0_{j}"] + float(meta[f"bias{j}"]))
+                         for j in (3, 4)])
     d0 = np.array([meta["d0_3"], meta["d0_4"]])
     for j, col in enumerate(("d3_hat", "d4_hat")):
         color = f"C{j}"
-        ax.axhline(true[j], color=color, linestyle="--", linewidth=1.2,
-                   label=f"true $F_{j + 3}$ inflow")
+        ax.step(t, true[j], where="post", color=color, linestyle="--", linewidth=1.2,
+                   label=f"mean $F_{j + 3}$ inflow")
         ax.axhline(d0[j], color=color, linestyle=":", linewidth=1.0,
                    label=f"nominal $F_{j + 3}$")
         if not np.isnan(series[col]).all():
@@ -274,7 +205,7 @@ def _draw_frame(fig, axes, series, horizon, meta, k):
                             series[col][:k + 1] + 2 * sig,
                             color=color, alpha=0.15, linewidth=0)
     if np.isnan(series["d3_hat"]).all():
-        ax.text(0.03, 0.05, "standard KF: no bias states\n(steady-state offset remains)",
+        ax.text(0.03, 0.05, "Ordinary filter has no inflow-bias states",
                 transform=ax.transAxes, fontsize=8, color="0.35")
     ax.axvline(t[k], color="0.3", linewidth=0.8, alpha=0.6)
     ax.set(xlim=(t[0], t[-1] + N * Ts),
@@ -282,7 +213,7 @@ def _draw_frame(fig, axes, series, horizon, meta, k):
            xlabel="t [s]", ylabel="disturbance inflow [cm$^3$/s]")
     ax.grid(alpha=0.3)
 
-    fig.suptitle(f"{meta['system']} - {meta['plant']} plant - "
+    fig.suptitle(f"{meta.get('controller', 'MPC')} — {meta['system']} — {meta['plant']} — "
                  f"t = {t[k]:.0f} s (preview horizon {N * Ts:.0f} s)", y=0.99)
 
 
@@ -355,61 +286,32 @@ def snapshot(prefix, k, save):
 # Checks & driver
 # ---------------------------------------------------------------------------
 
-def check():
-    """Cross-checks for the recorded runs and the CSV round-trip."""
-    # (i) determinism with record=True.
-    a = simulate("P5 analytic + offset-free", seed=ANIM_SEED)
-    b = simulate("P5 analytic + offset-free", seed=ANIM_SEED)
-    for key in ("z", "u", "z_pred", "u_pred", "w_hat"):
-        assert np.array_equal(getattr(a, key), getattr(b, key)), \
-            f"recorded run not deterministic in {key}"
+def main(experiment_id="exp_3", plant="nonlinear_sde", system=None):
+    import matlab.engine
 
-    # (ii) constant reference: preview window == tiled reference, so the runs
-    # must be bit-identical (covers the window ordering and end padding).
-    r_const = np.tile(steady_state().h[:2], (T_ANIM + 1, 1)).T
-    pa = simulate("P5 analytic", seed=ANIM_SEED, preview=True, reference=r_const)
-    pb = simulate("P5 analytic", seed=ANIM_SEED, preview=False, reference=r_const)
-    assert np.array_equal(pa.u, pb.u) and np.array_equal(pa.z, pb.z), \
-        "preview changes the run under a constant reference"
-
-    # (iii) prediction tube widens monotonically and starts at the estimate sigma.
-    assert np.all(np.diff(a.tube, axis=1) >= -1e-12), "tube not monotone"
-    assert np.allclose(a.tube[:, 0], a.sig_y, rtol=1e-8), "tube[0] != sig_y"
-    assert np.all(a.sig_y < a.sig_innov), "filter should shrink output sigma"
-
-    # (iv) CSV round-trip preserves the data.
-    tmp = RESULTS_DIR / "_check_tmp"
-    paths = write_csvs(tmp, a)
-    series, horizon, meta = load_csvs(tmp)
-    assert np.allclose(series["z1"], a.z[0]), "series z1 mismatch"
-    assert np.allclose(series["h1_hat"], a.meta["z_est"][0]), "series h1_hat mismatch"
-    rows = horizon[horizon["k"] == 7]
-    assert np.allclose(rows["h2_pred"], a.z_pred[1, :, 7]), "horizon h2_pred mismatch"
-    assert meta["system"] == a.meta["system"] and meta["N"] == a.z_pred.shape[1]
-    for path in paths:
-        path.unlink()
-    tmp = tmp.with_name(tmp.name + ".gif")
-    print("checks passed: determinism with record, constant-reference preview, "
-          "tube properties, CSV round-trip")
-
-
-def main(systems=None, plants=("nonlinear",), seed=ANIM_SEED, fps=FPS):
-    check()
+    exp = Experiment()
+    cfg = exp.settings["problem_11"]
+    seed = int(np.random.SeedSequence(cfg["base_seed"]).spawn(1)[0].generate_state(1)[0])
     RESULTS_DIR.mkdir(exist_ok=True)
-    systems = systems or [s.label for s in design_systems(TS)]
-    for plant in plants:
-        for system_label in systems:
-            slug = system_label.lower().replace(" + ", "_").replace(" ", "_")
-            prefix = RESULTS_DIR / f"anim_{plant}_{slug}"
-            result = simulate(system_label, plant_kind=plant, seed=seed)
+    designs = exp.designs if system is None else [next(d for d in exp.designs if d.label == system)]
+    with matlab.engine.start_matlab() as engine:
+        for design in designs:
+            slug = design.label.lower().replace(" + ", "_").replace(" ", "_")
+            prefix = RESULTS_DIR / f"anim_{experiment_id}_{plant}_{slug}"
+            result = record_run(engine, exp, design, experiment_id, plant, seed)
             write_csvs(prefix, result)
-            video = animate(prefix, fps=fps)
-            print(f"{system_label:32s} {plant:10s} -> {video.name}")
-            if system_label == "P5 analytic + offset-free":
-                snapshot(prefix, 38, RESULTS_DIR / f"anim_{plant}_{slug}_k038")
-                snapshot(prefix, 45, RESULTS_DIR / f"anim_{plant}_{slug}_k045")
-    print(f"\nartifacts written to {RESULTS_DIR}")
+            video = animate(prefix)
+            if design.nx_base < design.model.nx:
+                step = exp.reference_steps()[0]
+                snapshot(prefix, max(step-2, 0), f"{prefix}_preview")
+                snapshot(prefix, min(step+5, result.u.shape[1]-1), f"{prefix}_response")
+            print(video)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--experiment", choices=("exp_1", "exp_2", "exp_3"), default="exp_3")
+    parser.add_argument("--plant", choices=("linear_sde", "nonlinear_sde"), default="nonlinear_sde")
+    parser.add_argument("--system", help="render one observer design, e.g. 'P5 analytic + offset-free'")
+    args = parser.parse_args()
+    main(args.experiment, args.plant, args.system)

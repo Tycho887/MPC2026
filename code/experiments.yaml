@@ -1,0 +1,144 @@
+# Inputs to the modified four-tank experiments. Units: cm, g, s.
+fourtank_constants:
+  A: [380.1327, 380.1327, 380.1327, 380.1327] # cm^2
+  a: [1.2272, 1.2272, 1.2272, 1.2272]         # cm^2
+  gamma: [0.6, 0.7]
+  g: 981
+  rho: 1
+  u_min: [0, 0]          # cm^3/s
+  u_max: [1000, 1000]
+  z_min: [0, 0, 0, 0]
+  z_max: [60, 60, 60, 60]
+  steady_state:
+    u_bar: [300, 300]    # cm^3/s
+    d_bar: [20, 20]
+
+# ---------------------------------------------------------------------------
+# Problem 1: Control Structure
+# ---------------------------------------------------------------------------
+problem_1:
+  states: ["m1", "m2", "m3", "m4"]      # Tank liquid masses
+  measurements_y: ["z1", "z2"]          # Measured lower tank levels
+  manipulated_u: ["F1", "F2"]           # Pump flow rates
+  unmeasured_d: ["F3", "F4"]            # Stochastic unmeasured inflows
+  controlled_z: ["z1", "z2"]            # Controlled lower tank levels
+  setpoints_z_bar: [15.0, 15.0]         # Desired steady-state levels [z1_bar, z2_bar] [cm]
+
+# Problems 2–6 share this operating point, clock, excitation and noise.
+problem_2:
+  Ts: 5                  # sensor, controller and held-disturbance interval [s]
+  dt_sde: 0.1            # Euler–Maruyama step [s]
+  t_end: 1200
+  seed: 100
+  pump_step_times: [200, 600]    # one event per pump [s]
+  pump_step_percent: 10          # relative to each nominal pump flow
+  held_flow_sd: 5                # each inflow [cm^3/s]
+  diffusion: 5                   # each Wiener input [cm^3/s^(1/2)]
+  sensor_sd: 0.5                 # each lower-tank sensor [cm]
+
+problem_3:
+  controllers: [P, PI, PIDF]     # MATLAB pidtune types; PIDF has a filtered derivative
+  crossover: 0.02                # common design bandwidth [rad/s]
+
+problem_4:
+  step_scales: [1, 2.5, 5]       # multiply Problem 2 pump increment
+  noise_scales: [0.5, 1, 2]      # multiply both SDE and measurement standard deviations
+  fit_step_index: 2              # one-based index into step_scales
+  fit_noise_index: 2
+  baseline_window: 50            # seconds immediately preceding the isolated step
+
+problem_5:
+  n_markov: 60                   # H_0 through H_(n-1), shared with Problem 4
+
+problem_6:
+  bias_times: [300, 550]         # one persistent change per unmeasured inflow [s]
+  bias_steps: [15, -10]          # cm^3/s
+  bias_walk_sd: 1                # bias increment per sample [cm^3/s]
+  mass_prior_sd: 400             # analytical mass coordinates [g]
+  identified_prior_sd: 1         # identified realization coordinates
+  bias_prior_sd: 10              # cm^3/s
+  bias_window: 150               # final prediction-bias averaging window [s]
+
+# ---------------------------------------------------------------------------
+# Problems 7–11: QP Interface & Linear MPC Closed-Loop Benchmarks
+# ---------------------------------------------------------------------------
+problem_7:
+  solver: "quadprog"
+  tol: 1.0e-8
+
+# The MPC chapters use the clock, equilibrium, and SDE noise of Problem 2.
+# Each chapter adds its constraints to the preceding design.
+problem_8:
+  N: 20
+  Wz: [10, 10]              # diagonal factors in ||Wz (z-r)||²
+  Wu: [0.01, 0.01]
+  Wdu: [1, 1]
+  preview_step_sample: 5    # first Problem 3 reference change in the single pass
+
+problem_9:
+  u_min: [0, 0]             # pump deviations from equilibrium [cm³/s]
+  u_max: [50, 50]
+
+problem_10:
+  z_soft_min: [1, 1]        # lower-level deviations from equilibrium [cm]
+  z_soft_max: [3, 3]
+  slack_l1: [1, 1]
+  slack_l2: [10, 10]        # diagonal factor in the squared slack norm
+
+# Track Problem 3's levels under the persistent inflow changes of Problem 6.
+problem_11:
+  plants: [linear_sde, nonlinear_sde]
+  n_seeds: 32
+  base_seed: 112026
+  tolerance: 0.1            # settling band as a fraction of each reference step
+  oscillation_period: 400   # seconds per reference cycle
+  oscillation_amplitudes: [0.5, 3, 8]  # cm from equilibrium on successive cycles
+  exp_1: {controller: 8, label: Unconstrained}
+  exp_2: {controller: 9, label: Input-constrained}
+  exp_3: {controller: 10, label: Soft-output-constrained}
+
+# ---------------------------------------------------------------------------
+# Problem 12: Nonlinear MPC (CD-EKF, PEM, Bound-Constrained NMPC)
+# ---------------------------------------------------------------------------
+problem_12:
+  pem_12_3:
+    train_seed: 45
+    validation_seed: 99
+    train_intervals: 2400
+    validation_intervals: 240
+    excitation_amplitude: [130, 130]  # independent pump changes around equilibrium [cm³/s]
+    hold_intervals: [5, 24]
+    # a1..a4 [cm²], gamma1..gamma2, mass-SDE volume diffusion, sensor SD [cm]
+    starting_points:
+      - [1.0, 1.4, 0.95, 1.45, 0.52, 0.58, 2.0, 0.8]
+      - [1.4, 1.0, 1.45, 0.95, 0.68, 0.75, 10.0, 0.35]
+  exp_6:
+    label: "Soft-output-constrained NMPC on nonlinear MATLAB SDE"
+    linear_comparison: "P5 analytic + offset-free"
+    controller: 10  # Problem 11 replay uses Problem 10 bounds and weights
+
+# ---------------------------------------------------------------------------
+# Problem 13: Economic Linear MPC & Nonlinear MPC
+# ---------------------------------------------------------------------------
+problem_13:
+  horizon_hours: 168           # one market hour per Problem 2 lab sample
+  simulation_hours: 168
+  equivalent_head_m: 100
+  efficiency: 0.95
+  # DKK/kWh, repeating every 24 market hours
+  tariff: [{hour: 0, price: 0.25}, {hour: 6, price: 0.75}, {hour: 16, price: 1.50}, {hour: 22, price: 0.75}]
+  regulated_band_cm: [12, 50]
+  pump_ramp: 100               # cm³/s per sample
+  fee_multipliers: [0.1, 0.3, 1, 3, 10]
+  excursion_target_cm: 1
+  seed: 132026
+
+# ---------------------------------------------------------------------------
+# Problem 14: Summary Comparison Selection
+# ---------------------------------------------------------------------------
+problem_14:
+  report_comparison_runs:
+    - "problem_11.exp_1"
+    - "problem_11.exp_2"
+    - "problem_11.exp_3"
+    - "problem_12.exp_6"

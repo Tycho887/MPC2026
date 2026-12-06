@@ -1,4 +1,152 @@
-# Model Predictive Control — 02619
+# Four-tank experiments
+
+The input settings and units are in [experiments.yaml](experiments.yaml). From the repository root, run `run('code/run_experiments.m')` in MATLAB. To reproduce an individual chapter, run its `code/problemXX/run.m`. The experiment requires MATLAB with Control System Toolbox and Ruby with the standard Psych and JSON libraries on the command path.
+
+The three plant entry points share [FourTankSystem.m](common/FourTankSystem.m). Its methods contain the routing matrices, mass balance, output and sensor equations, equilibrium, and Jacobians. For example, `FourTankSystem.steadyState(u,d,p)` returns the equilibrium for a pair of pump and disturbance flows. [ExperimentReport.m](common/ExperimentReport.m) handles figures, LaTeX tables, and report exports. The channel-fitting routines live with Problem 4 in [identifiedModel.m](problem04/identifiedModel.m).
+
+| Chapter | Source and reuse |
+| --- | --- |
+| 2 | The deterministic, held-flow and SDE MATLAB plants in `common/` advance one sample from absolute masses, pump flows and disturbance means. They return the next masses, noisy measurements, true lower levels and interval-average disturbances. |
+| 3 | Calls the Problem 5 analytical builder, derives level setpoints from the Problem 2 pump schedule, and applies each measured-feedback controller to the held-flow plant. |
+| 4 | Isolates one pump, scales its step and the noise, then fits the four normalized responses. `identifiedModel` reproduces the selected fit from YAML independently of figure generation. |
+| 5 | Compares the analytical and identified gains, pole times and discrete impulse coefficients. |
+| 6 | Compares static and dynamic filters using analytical and identified designs, with ordinary and disturbance-augmented estimates on paired linear and nonlinear records. |
+
+`results/experiment.mat` in each problem directory contains the configuration and numerical records as `result`. The chapter entries also write the report PDFs, computed table and configuration stamp under `tex/chapters/results/problemXX/`.
+
+## Python closed-loop plant
+
+Install the MATLAB Engine matching your local MATLAB release into the Python environment. For MATLAB R2026a and this project's Python 3.12, from `code/` run `uv pip install 'matlabengine>=26.1,<26.2'`.
+
+```python
+import matlab.engine
+from common.matlab2python import MatlabPlant
+
+with matlab.engine.start_matlab() as engine:
+    plant = MatlabPlant(engine, "held")  # also "deterministic" or "sde"
+    y, z = plant.measure()              # physical levels in cm
+    # In each closed-loop sample, supply the controller's applied pump flows.
+    y, z = plant.step([300, 300])       # cm³/s
+```
+
+An engine session can serve several plant instances. Each instance starts from the YAML equilibrium and uses MATLAB's seeded draws for the configured duration. The Python controller receives the noisy measurement; `z` is available for evaluation. Run `.venv/bin/python checks/validateMatlabPlant.py` after running Problems 2, 3, and 6 to replay the open-loop records, the P feedback loop, and both Problem 6 SDE records.
+
+## Linear MPC experiments for Problems 8–11
+
+Problems 8–10 use the Python environment in `pyproject.toml` and Ruby. The supplied
+`problem06/mpc_models.mat` contains the analytical and fitted discrete models,
+ordinary and augmented SDE estimator matrices, equilibrium, and Problem 3
+reference. Python reads the numeric arrays, estimates the states, builds the
+horizon, and solves each QP. To regenerate the export after changing a model
+builder or its YAML settings, run this once from the repository root in MATLAB.
+
+```matlab
+addpath('code/problem06')
+exportMpcModels
+```
+
+From `code/`, run the chapter entry points. Problem 11 also requires the MATLAB
+Engine described above.
+
+```sh
+.venv/bin/python problem08/problemformulation.py
+.venv/bin/python problem09/problemformulation.py
+.venv/bin/python problem10/problemformulation.py
+.venv/bin/python problem11/problemformulation.py
+```
+
+Problems 8–10 preview the first Problem 3 level change five samples into a
+20-sample horizon. The augmented predictors start with the first Problem 6
+inflow change as an assumed bias estimate. Each chapter saves a PDF, PNG and
+NPZ in its own `results/` directory. The arrays are deviations from equilibrium.
+Problem 9 adds pump-flow bounds and Problem 10 adds a soft level band. The YAML
+weights are diagonal factors in the squared norms of the cost.
+
+Problem 11 starts every observer at equilibrium with zero estimated bias.
+The three controllers track the Problem 3 reference for the full Problem 2
+record. The two mean inflows change at the Problem 6 bias times. The MATLAB
+linear and nonlinear plants use the same Brownian increments at every SDE
+substep and the same noise at every measurement. The static filters use the
+sampled diffusion covariance in their own model coordinates. The physical pump
+limits apply to every controller, and the observer receives the applied flow.
+
+`closed_loop_metrics.csv` has one row per controller, design, plant, seed,
+reference change and tank. Settling time is measured through the end of that
+plateau. A NaN denotes a channel that never settled within the specified band.
+Tracking-error norms use the whole run. Final offsets average its last 10%.
+The trajectory figures and `closed_loop_mpc.npz` use the first paired seed for all three
+controllers. The `closed_loop_metrics` figure shows mean tracking error and its
+standard deviation across all seeds. Pass `--seeds 1` for a shorter campaign.
+
+Run `.venv/bin/python problem11/animation.py` to record and render the four
+observer designs for the soft-constrained controller on the nonlinear SDE
+plant. The animation uses reference preview to show how the planned trajectory
+responds to an upcoming step. The benchmark supplies the current reference.
+The CSV recordings can be rendered offline. Use `--help` to select another
+controller, plant, or individual design.
+
+## Problem 12 nonlinear MPC
+
+From `code/`, run the full experiment with a local MATLAB Engine, or render the
+saved records offline. The MP4 writer uses a system FFmpeg or the
+`imageio-ffmpeg` Python package.
+
+```sh
+uv sync --locked
+uv pip install 'matlabengine>=26.1,<26.2' imageio-ffmpeg  # MATLAB R2026a
+.venv/bin/python problem12/run.py
+.venv/bin/python problem12/run.py --render-only
+```
+
+The MATLAB plant advances the Problem 2 Euler–Maruyama mass balance. Only the
+two noisy lower-tank heights enter the Python observers. Independent pump
+excitations at known mean inflows produce training and validation records.
+PEM minimizes the joint Gaussian negative log likelihood of one-step
+innovations, including their covariance, with two initial parameter guesses.
+It fits four outlet areas, two pump splits, the shared upper-tank diffusion
+in cm³/√s, and the shared sensor standard deviation in cm. Each candidate
+starts at its equilibrium for the known initial flows.
+
+In feedback the CD-EKF estimates all four masses and both mean inflows.
+The latter use Problem 6's bias random walk, converted from per-sample
+standard deviation to continuous intensity. The CasADi/IPOPT multiple-shooting
+controller uses the fitted hydraulics, current setpoint and estimated mean
+inflows over the 20-stage horizon. Its pump limits, fixed soft height band,
+slack penalties and tracking weights match the Problem 10 linear regulator.
+The two controllers replay the first paired Problem 11 seed on separate
+trajectories of the nonlinear MATLAB plant. The baseline uses the analytical
+offset-free linear design.
+
+Results are written to `problem12/results/` (override with `--out`).
+
+- `open_loop_estimator.pdf` compares the CD-EKF with hidden MATLAB heights.
+  `estimator.pdf` also shows the estimated mean inflows during feedback.
+- `parameter_errors.csv` reports signed and percentage errors against the
+  YAML values. The approximate standard errors use the Hessian in log
+  coordinates. The weak-identification flag marks a near-optimal start
+  differing by over 10% within 1.92 NLL units, an approximate 95% uncertainty
+  factor above 1.5, or poorly conditioned curvature or a split at its limit.
+  `validation.pdf` and `validation_metrics.csv` compare held-out priors,
+  prediction RMSE, and mean joint NLL.
+- `trajectories.pdf` and `nmpc.mp4` show the four heights and two pumps.
+  `performance.csv` gives per-tank tracking RMSE, final offset (reference
+  minus height over the last 10% of samples), realized band violations and
+  the maximum predicted slack. Each figure also has a PNG version.
+- `identification.npz` and `closed_loop.npz` contain the numeric records,
+  seeds, fit diagnostics and horizons. Each closed-loop horizon starts from
+  the posterior at sample `k`. Its input column 0 is the applied flow and its
+  first predicted output corresponds to sample `k+1`.
+
+Check the records and replay the MATLAB plant with the saved pump inputs:
+
+```sh
+.venv/bin/python checks/validateProblem12.py --results problem12/results --matlab
+```
+
+The earlier standalone `part2.py`, `part3.py`, and `part4.py` exercises use
+a Python inflow-random-walk simulation and its own six-parameter archive.
+
+<!-- # Model Predictive Control — 02619
 
 MATLAB experiments for the modified four-tank system. The assignment is in
 [../documents/MPCexam2026.pdf](../documents/MPCexam2026.pdf).
@@ -134,102 +282,6 @@ arrays. Problem 3's comparison additionally stores absolute and deviation mass
 states and both independently computed input histories; its reference and noise
 settings are in grams, while `y` and `z` remain levels.
 
-## Problems 8-10 (Python): single predictive passes
-
-The Python MPC problems use the framework in `common/MPC.py` (`NormalForm`,
-`StationaryKalmanFilter`, `MPCRegulator`, `MPCController`, `LinearPlant`),
-which is kept free of exam specifics. `design_systems()` in
-`common/four_tank_models.py` returns the four design systems - analytic
-(Problem 5) and identified (Problem 4), each standard and offset-free - as
-`NormalForm` objects with the Problem 6 noise levels (sigma_F = 5,
-sigma_y = 0.5, bias walk sigma_eta = 1) and the operating-point mapping to
-physical units.
-
-Each of `problem08/problemformulation.py`, `problem09/problemformulation.py`,
-and `problem10/problemformulation.py` defines only its `RegulatorSpec` and
-scenario constants, then runs ONE predictive pass per system: the Kalman
-filter is initialized with the true state (the offset-free systems also get
-the true F3 bias of +15 cm^3/s in their bias states), and a single
-`regulate()` follows a setpoint stepping from h0 to h0 + [4;2] cm at
-t = 25 s. Problem 8 is unconstrained (Cholesky regime); Problem 9 adds pump
-deviation bounds +/-25 cm^3/s (tightened design bounds - the physical pump
-limits never activate for feasible level references); Problem 10 adds soft
-output bounds [-2,3] cm with slack weights 10 (L2) and 1 (L1). The scenario
-is identical across the three problems so the figures are comparable. Each
-run self-checks (dense-QP match, constraint activity, slack pattern) and
-writes `results/<name>.{png,pdf,npz}` comparing the predicted outputs and
-inputs of all four systems.
-
-Run from `code/`:
-
-```bash
-.venv/bin/python problem08/problemformulation.py
-.venv/bin/python problem09/problemformulation.py
-.venv/bin/python problem10/problemformulation.py
-```
-
-`common/plotting.py` holds the single array-based `plot_predictions` helper.
-
-## Problem 11 (Python): closed-loop Monte Carlo simulations
-
-`problem11/problemformulation.py` closes the loop: each sample runs physical
-measurement -> deviation -> static Kalman update -> MPC QP -> physical input
--> plant (the explicit `MPCController` correct/regulate/predict cycle, with
-the applied input clipped to the physical pump range). The generic machinery
-lives in `common/closed_loop.py`: `run_closed_loop` (one experiment against
-any plant with the `LinearPlant` measure/step interface), `compute_metrics`
-(per-output hit/settle time into a +-10% band around the stepped reference,
-overshoot, total L2 tracking error, steady-state offset), and
-`run_monte_carlo` (ProcessPoolExecutor across all cores; BLAS is pinned to one
-thread per worker to avoid oversubscription). Plants: the analytic linear
-model (`LinearPlant`, now with an optional constant disturbance `bias`) and
-`NonlinearFourTankPlant` in `common/four_tank_models.py` (port of
-`fourTankDynamics.m`, Euler-Maruyama with mass projection). Both carry the
-Problem 6 noise levels and a +15 cm^3/s F3 bias; the scenario (Ts=5, 900 s,
-reference step h0+[4;2] cm at t=25 s) matches Problems 8-10, with the Problem
-10 regulator whose soft band is a +-2 cm dead zone around the reference
-(`SoftOutputConstraint.deadzone`; `MPCRegulator` now honours
-`relative_to_reference`). 32 seeds x 4 design systems x 2 plants run in ~10 s
-on 16 cores; a `check()` verifies the metric definitions, seed determinism,
-serial==parallel agreement, and the standard-vs-offset-free steady-state
-offset contrast. Outputs: a printed statistics table,
-`results/closed_loop_{linear,nonlinear}.{png,pdf}` (median-L2 trajectories),
-`results/closed_loop_metrics.{png,pdf}` (statistic bars), and
-`results/closed_loop_mpc.npz` (all metrics and representative runs).
-
-```bash
-.venv/bin/python problem11/problemformulation.py
-```
-
-### Animations (movies)
-
-`problem11/animation.py` produces the movies: it simulates the same closed
-loop against a staircase reference (steps at 200 s intervals of mixed up/down
-amplitudes, +4/+2 to -10/-6 cm, over 1200 s) with reference preview over the
-horizon (feedforward) and per-sample recording (`run_closed_loop(...,
-preview=True, record=True)`): the filter's estimate, innovation, and one-step
-predicted measurement, the regulator's planned input and predicted output
-horizons, and the stationary filter's constant uncertainty measures (filtered
-covariance, innovation covariance, and the prediction `tube` propagated over
-the horizon). `simulate` runs the experiment, `write_csvs` exports
-`*_{series,horizon,meta}.csv`, and `animate` renders those CSVs to mp4
-(H.264 via the `imageio-ffmpeg` bundled ffmpeg, installed with uv; GIF via
-Pillow if unavailable) - so re-rendering never re-simulates. The four panels
-show both tank levels (reference, true level, measurements, KF estimate with
-+-2 sigma band, prediction with its uncertainty tube, and the previewed
-reference window), the applied/planned pump flows, and the true vs estimated
-F3/F4 inflows (the offset-free bias states; flat for the standard systems).
-Artifacts: `results/anim_<plant>_<system>_{series,horizon,meta}.csv`,
-`results/anim_<plant>_<system>.mp4` for all four design systems on the
-nonlinear plant (paired seed), plus two snapshot frames of the offset-free
-run. A `check()` verifies determinism with recording, that preview is
-bit-identical under a constant reference, the tube properties, and the CSV
-round-trip.
-
-```bash
-.venv/bin/python problem11/animation.py
-```
-
 ## Python Problem 12
 
 From `code/`, run the experiments independently. The last command runs the
@@ -247,7 +299,7 @@ Part 2 estimates four tank masses and two upper-tank inflows using the two
 measured lower levels. In `common/CDEKF.py`, RK4 propagates the nonlinear
 mean and continuous covariance together over four substeps per 5 s interval.
 The simulator drives each inflow with an independent continuous random walk.
-Problem 11 uses held disturbance samples. Both experiments share physical
+Problem 11 uses the Problem 2 additive mass diffusion. Both experiments share physical
 constants, routing, and equilibrium calculations.
 
 Part 3 fits four outlet areas, flow diffusion, and sensor standard deviation
@@ -344,4 +396,4 @@ The extended check writes the usual ignored results and temporarily hides and
 closes only the figures created during validation. Optional reference comparisons
 use the old scripts when `../../MPC/four-tank-model` is available. Expected changes
 from corrected feedback, gains, and noise settings are not required to match
-legacy trajectories.
+legacy trajectories. -->

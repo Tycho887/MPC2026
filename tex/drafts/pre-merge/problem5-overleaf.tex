@@ -1,0 +1,341 @@
+\chapter{Linearization and Discretization}
+
+\section{Linearizing Continuous-Time Models}
+\label{sec:5_1}
+
+The nonlinear dynamics and output relations are linearized around a stationary
+operating point $(x_s, u_s, d_s)$, with $u_s = [F_{1s}, F_{2s}]^T$ the nominal
+pump flows, $d_s = [F_{3s}, F_{4s}]^T$ the nominal disturbance flows, and
+$x_s = [m_{1s}, m_{2s}, m_{3s}, m_{4s}]^T$ the steady-state masses. The
+operating point satisfies the equilibrium conditions
+\begin{align}
+    0 &= f(x_s, u_s, d_s, p), & y_s &= g(x_s, p), & z_s &= h(x_s, p),
+\end{align}
+and the deviation variables are
+\begin{align}
+    X(t) &= x(t) - x_s, & U(t) &= u(t) - u_s, & D(t) &= d(t) - d_s, \\
+    Y(t) &= y(t) - y_s, & Z(t) &= z(t) - z_s.
+\end{align}
+
+\subsection{Deterministic Model}
+
+The only nonlinearity is Bernoulli's law for the gravity-driven outflows,
+$q_i = a_i \sqrt{2 g h_i}$. A first-order Taylor expansion of
+$f(x(t), u(t), d(t), p)$, $g(x(t), p)$ and $h(x(t), p)$ around
+$(x_s, u_s, d_s)$ gives
+\begin{align}
+    \dot{x}(t) &\approx f(x_s, u_s, d_s, p) + \frac{\partial f}{\partial x}(x_s, u_s, d_s, p)(x(t) - x_s) \nonumber \\
+    &\quad + \frac{\partial f}{\partial u}(x_s, u_s, d_s, p)(u(t) - u_s) + \frac{\partial f}{\partial d}(x_s, u_s, d_s, p)(d(t) - d_s),
+\end{align}
+and since $\dot{x}_s = f(x_s, u_s, d_s, p) = 0$, the linearized continuous-time
+deterministic model in deviation variables is
+\begin{align}
+    \dot{X}(t) &= A X(t) + B U(t) + G_d D(t), \\
+    Y(t) &= C X(t), \\
+    Z(t) &= C_z X(t).
+\end{align}
+Evaluating the partial derivatives of the mass balances with respect to the
+states $m_i$ yields the tank time constants
+\begin{equation}
+    T_i = \frac{A_i}{a_i} \sqrt{\frac{2 h_{is}}{g}}, \quad \text{with} \quad h_{is} = \frac{m_{is}}{\rho A_i}, \quad i \in \{1, 2, 3, 4\},
+\end{equation}
+and the system matrices are the Jacobians
+\begin{align}
+    A &= \frac{\partial f}{\partial x}(x_s, u_s, d_s, p) =
+    \begin{bmatrix}
+        -\frac{1}{T_1} & 0 & \frac{1}{T_3} & 0 \\
+        0 & -\frac{1}{T_2} & 0 & \frac{1}{T_4} \\
+        0 & 0 & -\frac{1}{T_3} & 0 \\
+        0 & 0 & 0 & -\frac{1}{T_4}
+    \end{bmatrix} \\
+    B &= \frac{\partial f}{\partial u}(x_s, u_s, d_s, p) =
+    \begin{bmatrix}
+        \rho \gamma_1 & 0 \\
+        0 & \rho \gamma_2 \\
+        0 & \rho(1 - \gamma_2) \\
+        \rho(1 - \gamma_1) & 0
+    \end{bmatrix}, \quad
+    G_d = \frac{\partial f}{\partial d}(x_s, u_s, d_s, p) =
+    \begin{bmatrix}
+        0 & 0 \\
+        0 & 0 \\
+        \rho & 0 \\
+        0 & \rho
+    \end{bmatrix} \\
+    C &= \frac{\partial g}{\partial x}(x_s, p) =
+    \begin{bmatrix}
+        \frac{1}{\rho A_1} & 0 & 0 & 0 \\
+        0 & \frac{1}{\rho A_2} & 0 & 0
+    \end{bmatrix}, \quad
+    C_z = \frac{\partial h}{\partial x}(x_s, p) =
+    \begin{bmatrix}
+        \frac{1}{\rho A_1} & 0 & 0 & 0 \\
+        0 & \frac{1}{\rho A_2} & 0 & 0
+    \end{bmatrix}.
+\end{align}
+
+\subsection{Stochastic Nonlinear Model (ZOH)}
+
+In the piecewise-constant stochastic model the unmeasured inflows are random
+variables held constant over each sampling interval, $d(t) = d_k$ for
+$t_k \le t < t_{k+1}$, and the measurements are corrupted by
+$v(t) \sim \mathcal{N}(0, R_{vv}(p))$. Because $d(t)$ is constant within each
+interval, the state is continuously differentiable there and the linearization
+is unchanged: the Jacobians coincide with the deterministic ones, and $v(t)$
+enters the sensor equation directly. Writing the inflow as its mean and a
+zero-mean piecewise-constant deviation, $d_k = d_s + D_k$ with
+$D_k \sim \mathcal{N}(0, Q_d)$, gives
+\begin{align}
+    \dot{X}(t) &= A X(t) + B U(t) + G_d D(t), \quad D(t) = D_k \text{ for } t_k \le t < t_{k+1} \\
+    Y(t) &= C X(t) + v(t), \quad v(t) \sim \mathcal{N}(0, R_{vv}(p)) \\
+    Z(t) &= C_z X(t).
+\end{align}
+
+\subsection{Stochastic Nonlinear Model (SDE)}
+
+In the stochastic differential equation formulation the inflows are driven by a
+Wiener process $\omega(t)$ with incremental covariance
+$\mathbb{E}\{d\omega(t)d\omega(t)^T\} = I \, dt$,
+\begin{equation}
+    dx(t) = f(x(t), u(t), d(t), p) \, dt + \sigma(x(t), u(t), d(t), p) \, d\omega(t).
+\end{equation}
+Since $\omega(t)$ is nowhere differentiable, the model is linearized in
+It\^o form: the drift is expanded as above, while the diffusion is evaluated at
+the operating point, $G_\omega = \sigma(x_s, u_s, d_s, p)$. The inflows enter
+the mass balances of Tank 3 and Tank 4 linearly, so the diffusion is
+state-independent and $G_\omega = G_d \sigma_d$, with $\sigma_d$ scaling the
+intensity of the Wiener process, is exact. The linearized SDE system is
+\begin{align}
+    dX(t) &= \left( A X(t) + B U(t) + G_d D(t) \right) dt + G_\omega \, d\omega(t) \\
+    Y(t) &= C X(t) + v(t), \quad v(t) \sim \mathcal{N}(0, R_{vv}(p)) \\
+    Z(t) &= C_z X(t).
+\end{align}
+With the mean inflow at $d_s$ and all stochastic variation carried by the
+diffusion term, $D(t) = 0$ and the drift reduces to
+$(A X(t) + B U(t)) \, dt$.
+
+\section{Deriving Transfer Functions}
+
+\subsection{Deterministic Model}
+
+Combining the manipulated and disturbance inputs as
+$B^* = \begin{bmatrix} B & G_d \end{bmatrix}$ and
+$U^*(t) = \begin{bmatrix} U(t)^T & D(t)^T \end{bmatrix}^T$, the state-space
+model is
+\begin{align}
+    \dot{X}(t) &= A X(t) + B^* U^*(t), & Y(t) &= C X(t),
+\end{align}
+and the Laplace transform under zero initial conditions gives the
+multivariable transfer function matrix
+\begin{equation}
+    H^*(s) = C(sI - A)^{-1} B^* = \begin{bmatrix} C(sI - A)^{-1} B & C(sI - A)^{-1} G_d \end{bmatrix},
+\end{equation}
+which provides the input-to-output and the disturbance-to-output transfer
+functions at once.
+
+\subsection{Zero-Order Hold Model}
+
+The zero-order-hold formulation follows the same path in discrete time. With
+the inputs held constant over each sampling interval, the model becomes
+\begin{align}
+    X_{k+1} &= \bar{A} X_k + \bar{B}^* U^*_k, & Y_k &= C X_k,
+\end{align}
+where $\bar{A}$ and $\bar{B}^* = \begin{bmatrix} \bar{B} & \bar{G}_d \end{bmatrix}$
+are obtained from the matrix exponential, and the Z transform gives
+\begin{equation}
+    H^*(z) = C(zI - \bar{A})^{-1} \bar{B}^*,
+\end{equation}
+the exact sampled-data response of the continuous zero-order-hold process.
+
+\subsection{Stochastic Differential Equation formulation}
+
+The SDE model has no classical transfer function, because the Wiener process is
+not differentiable and the It\^o integral does not commute with the Laplace
+transform. Applying It\^o's lemma to $e^{-st}X_t$ and integrating yields
+\begin{equation}
+    (sI - A) X(s) = X_0 + B U(s) + G_\omega \mathcal{W}(s),
+\end{equation}
+where $\mathcal{W}(s) = \int_0^\infty e^{-st} dW_t$ is the Laplace-transformed
+Wiener integral. The first two terms are the deterministic transfer functions of
+the preceding subsections, and the last is a shape-filtered noise process with
+the poles of $A$.
+
+\section{Comparison of Gains and Time Constants}
+\label{sec:p5-comparison}
+
+The analytical transfer functions are compared with the continuous-time
+models identified in Problem~4, given in \eqref{eq:p4-identified}.
+Both models map pump-flow deviations to lower-tank level deviations, so
+their gains have units of $\mathrm{cm/(cm^3/s)}$ and their time constants
+are in seconds. To make the comparison consistent, the analytical model
+is evaluated at the initial operating point of the identification
+experiments,
+\begin{equation}
+ u_s=[300,300]^T\ \mathrm{cm^3/s},\qquad
+ d_s=[20,20]^T\ \mathrm{cm^3/s},
+\end{equation}
+which differs from the operating points used for controller design in
+Problem~3. The corresponding equilibrium outlet flows are
+$q_s=[290,350,110,140]^T\ \mathrm{cm^3/s}$, giving
+\begin{equation}
+ [T_1,T_2,T_3,T_4]^T
+ =[74.6163,90.0541,28.3027,36.0216]^T\ \mathrm{s}.
+\end{equation}
+
+\subsection{Analytical Input--Output Model}
+
+Using the matrices derived in Section~\ref{sec:5_1}, the pump-to-level transfer
+matrix is
+\begin{equation}
+ G(s)=C(sI-A)^{-1}B
+ =\begin{bmatrix}
+ \dfrac{\gamma_1T_1/A_1}{1+T_1s}&
+ \dfrac{(1-\gamma_2)T_1/A_1}{(1+T_1s)(1+T_3s)}\\[6pt]
+ \dfrac{(1-\gamma_1)T_2/A_2}{(1+T_2s)(1+T_4s)}&
+ \dfrac{\gamma_2T_2/A_2}{1+T_2s}
+ \end{bmatrix}.
+ \label{eq:p5-analytical-structure}
+\end{equation}
+The density cancels when mass states are converted to level outputs.
+With $\gamma_1=0.6$, $\gamma_2=0.7$, and
+$A_i=380.1327\ \mathrm{cm^2}$, this becomes
+\begin{equation}
+ G(s)=\begin{bmatrix}
+ \dfrac{0.117774}{1+74.6163s}&
+ \dfrac{0.0588870}{(1+28.3027s)(1+74.6163s)}\\[6pt]
+ \dfrac{0.0947607}{(1+36.0216s)(1+90.0541s)}&
+ \dfrac{0.165831}{1+90.0541s}
+ \end{bmatrix}.
+ \label{eq:p5-analytical}
+\end{equation}
+Rows correspond to $h_1,h_2$ and columns to $F_1,F_2$. The direct
+channels have one pole, whereas the cross channels have two poles
+because their flow passes through an upper tank before reaching a lower
+tank. The identified models use these same channel orders, so agreement
+in order follows from the chosen fitting structure.
+
+\subsection{Static Gains}
+
+For each channel, the static gain is $K_{ij}=G_{ij}(0)$.
+Table~\ref{tab:p5-gains} compares the local analytical gains with the
+identified gains $\widehat K_{ij}$, using the signed relative difference
+$\varepsilon_{K,ij}=100(\widehat K_{ij}-K_{ij})/K_{ij}\%$. The table also
+gives the exact equilibrium gains for the noiseless 25\% steps, calculated
+from \eqref{eq:p4-secant} with $\Delta F_j=75\ \mathrm{cm^3/s}$.
+\begin{table}[htbp]
+ \centering
+ \caption{Static gain comparison. Gains are in
+ $\mathrm{cm/(cm^3/s)}$; relative differences refer to the local
+ analytical gains.}
+ \label{tab:p5-gains}
+ \begin{tabular}{lrrrr}
+ \hline
+ Channel & Local $K_{ij}$ & 25\% step gain & $\widehat K_{ij}$ &
+ $\varepsilon_{K,ij}$ (\%)\\
+ \hline
+ $F_1\to h_1$ & 0.117774 & 0.126912 & 0.126480 & $+7.39$\\
+ $F_2\to h_1$ & 0.058887 & 0.061171 & 0.060003 & $+1.90$\\
+ $F_1\to h_2$ & 0.094761 & 0.098822 & 0.099065 & $+4.54$\\
+ $F_2\to h_2$ & 0.165831 & 0.178269 & 0.179349 & $+8.15$\\
+ \hline
+ \end{tabular}
+\end{table}
+
+All identified gains exceed the local analytical values by roughly
+2--8\%. This is the finite-step effect analysed in \eqref{eq:p4-secant}:
+the analytical gain is a tangent at the initial equilibrium, whereas the
+step experiment measures a secant across a change in level. The
+identified gains are within 1.91\% of the exact 25\% equilibrium gains;
+the remaining differences reflect fitting a transient record affected by
+process noise, measurement noise, and baseline estimation.
+
+\subsection{Time Constants}
+
+For a real stable pole $p$, the corresponding time constant is $-1/p$.
+Table~\ref{tab:p5-time-constants} compares the analytical pole time
+constants with those identified from the noisy 25\% steps. For each
+cross channel, both pairs are sorted from the smaller to the larger
+time constant, and relative differences are calculated as
+$100(\widehat T/T-1)\%$. This pairs the faster and slower modes for
+comparison; it does not uniquely assign fitted poles to physical tanks.
+\begin{table}[htbp]
+ \centering
+ \caption{Pole time constants and signed relative differences. Cross-channel
+ pairs are ordered from faster to slower mode.}
+ \label{tab:p5-time-constants}
+ \begin{tabular}{lrrr}
+ \hline
+ Channel & Analytical (s) & Identified (s) & Difference (\%)\\
+ \hline
+ $F_1\to h_1$ & $74.62$ & $83.91$ & $+12.46$\\
+ $F_2\to h_1$ & $(28.30,74.62)$ & $(37.36,76.09)$ & $(+32.00,+1.98)$\\
+ $F_1\to h_2$ & $(36.02,90.05)$ & $(32.63,109.74)$ & $(-9.41,+21.85)$\\
+ $F_2\to h_2$ & $90.05$ & $101.14$ & $+12.31$\\
+ \hline
+ \end{tabular}
+\end{table}
+
+The direct-channel time constants are about 12\% larger than their
+analytical values. This is consistent with the slower dynamics at higher
+levels: the outlet sensitivity $dq_i/dh_i=a_i\sqrt{g/(2h_i)}$ decreases
+as the level rises, while
+$T_i=(A_i/a_i)\sqrt{2h_i/g}$ increases. A single time constant fitted
+over the whole step is therefore an effective approximation to dynamics
+that change throughout the transient.
+
+The cross-channel differences are less uniform. The slower modes differ
+by about 2\% and 22\%, while the faster modes differ by $+32\%$ and
+$-9\%$. Two-pole fits can trade off their time constants to approximate
+the same noisy transient, so these differences cannot be attributed to
+level dependence alone. The channels were fitted independently and need
+not share a lower-tank pole: for example, the analytical $T_1$ occurs in
+both $G_{11}$ and $G_{12}$, whereas their fitted slow time constants are
+83.91 and 76.09 seconds. Without repeated identification experiments or
+parameter confidence intervals, the significance of individual pole
+differences cannot be established.
+
+The comparison supports the analytical model as a local description of
+the pump-to-level dynamics. The identified model approximates the noisy
+25\% excursion more closely, with larger gains and generally slower
+dominant dynamics. For smaller steps, the deterministic finite-step
+gains approach the analytical gains, although weaker excitation makes
+identification more sensitive to noise.
+
+
+
+\section{Discrete time state space models}\label{sec:5_4}
+
+The continuous time linear state space model that was obtained in section \ref{sec:5_1} was discretized using the zero order hold method (ZOH). The chosen sampling time was set at $T_s = 4$s. Under the ZOH assumption, the pump inputs and disturbance flows remain constant over each sampling interval. The resulting discrete-time system is found as :
+
+\begin{equation}
+    X_{k+1} = {A}_dX_k + {B}_dU_k + {E}_dD_k
+\end{equation}
+
+The discrete-time matrices were computed using the matrix ... already calculated in section 6.1?
+
+
+\section{Markov parameters}
+
+The Markov parameters of the linearized four tank model were calculated using the discrete time state space matrices found in section \ref{sec:5_4}. Since the system has no direct feedthrough, the Markov parameters were given by:
+
+\begin{equation}
+    H_0 = 0, \qquad H_k = CA^{k-1}B, \qquad k\geq1
+\end{equation}
+
+The Markov parameters describe the discrete time impulse response from the two pump inputs to the measured water levels. Unlike the  Markov parameters derived in section \ref{sec:4_6} which were derived from the identified transfer function model, the parameters in this section were calculated from the physically derived linearized model. The two sets of Markov parameters can therefore be compared to evaluate the difference in their predicted dynamics. The Markov parameters were calculated for 60 matrices to correspond to the Markov parameters found in section \ref{sec:4_6}. To evaluate the agreement between the models, the coefficients are compared visually in figure .. for all four input and output channels. A numerical comparison can also be performed using the root means square error (RMSE) between the corresponding Markov coefficients.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.2\linewidth]{figures/5.5_markov.jpg}
+    \caption{Markov Parameters}
+    \label{fig:placeholder}
+\end{figure}
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.2\linewidth]{figures/5.5_comparison.jpg}
+    \caption{Markov Parameter comparison}
+    \label{fig:placeholder}
+\end{figure}
+

@@ -834,19 +834,12 @@ def build_qp(
     return reg.qp
 
 
-class MPCRegulator:
-    """
-    Condensed finite-horizon LQ/MPC regulator (Slides 12-33).
-    Precomputes prediction matrices and preconditions the QP once at construction;
-    each online solve updates only g, rho, bl, and bu.
-    """
-
-    def __init__(self, model: NormalForm, spec: RegulatorSpec, precondition: bool = True):
+class CondensedHorizon:
+    """Shared output predictions, actuator bounds and soft-output rows."""
+    def __init__(self, model: NormalForm, N: int):
         self.model = model
-        self.spec = spec
-        self.N = spec.N
-        N, nu, nz = spec.N, model.nu, model.nz
-
+        self.N = N
+        nu = model.nu
         # Prediction & difference matrices
         self.Phi_x, self.Phi_w, self.Gamma = build_prediction(
             model.A, model.B, model.G, model.Cz, N
@@ -854,26 +847,12 @@ class MPCRegulator:
         self.Lambda = lambda_matrix(nu, N)
         self.I0 = i0_matrix(nu, N)
 
-        # Objective weights & linear maps
-        self.Wz_bar = block_diag_repeat(spec.Wz, N)
-        self.Wu_bar = block_diag_repeat(spec.Wu, N)
-        self.Wdu_bar = block_diag_repeat(spec.Wdu, N)
-
-        Hz = hz_matrix(self.Gamma, spec.Wz, N)
-        Hu = hu_matrix(spec.Wu, N)
-        Hdu = hdu_matrix(spec.Wdu, self.Lambda, N)
-
-        self.Mz = mz_matrix(self.Gamma, spec.Wz, N)
-        self.Mu = mu_matrix(spec.Wu, N)
-        self.Mdu = mdu_matrix(spec.Wdu, self.Lambda, self.I0, N)
-
-        qp = QuadraticProgram(H=Hz + Hu + Hdu, g=np.zeros(N * nu), rho=0.0)
-
+    def add_constraints(self, qp, ic: Optional[InputConstraints], sc: Optional[SoftOutputConstraint]):
+        N, nu, nz = self.N, self.model.nu, self.model.nz
         # Input bounds & rate constraints
         self._du_min: Optional[np.ndarray] = None
         self._du_max: Optional[np.ndarray] = None
-        if spec.input_constraints is not None:
-            ic = spec.input_constraints
+        if ic is not None:
             u_min = _tile_horizon(ic.u_min, nu, N)
             u_max = _tile_horizon(ic.u_max, nu, N)
             qp.set_bounds("U", u_min, u_max)
@@ -887,8 +866,7 @@ class MPCRegulator:
         self._r_min: Optional[np.ndarray] = None
         self._r_max: Optional[np.ndarray] = None
         self._soft_relative = False
-        if spec.soft_output_constraints is not None:
-            sc = spec.soft_output_constraints
+        if sc is not None:
             self._r_min = _tile_horizon(sc.r_min, nz, N)
             self._r_max = _tile_horizon(sc.r_max, nz, N)
             self._soft_relative = sc.relative_to_reference
@@ -919,6 +897,52 @@ class MPCRegulator:
             A_high[:, qp.var_blocks["T"]] = -np.eye(N * nz)
             qp.add_constraint("soft_output_upper", A_high, np.full(N * nz, -np.inf), self._r_max.copy())
 
+    def update_bounds(self, qp, b_k, u_prev, reference=0.0):
+        # Update rate-of-movement bounds
+        if "input_rate" in qp.constraint_blocks:
+            sl = qp.constraint_blocks["input_rate"]
+            shift = self.I0 @ u_prev
+            qp.bl[sl] = self._du_min + shift
+            qp.bu[sl] = self._du_max + shift
+
+        # Update soft output bounds (absolute bands, or offsets from R_k when relative)
+        soft_base = reference if self._soft_relative else 0.0
+        if "soft_output_lower" in qp.constraint_blocks:
+            sl_low = qp.constraint_blocks["soft_output_lower"]
+            qp.bl[sl_low] = self._r_min + soft_base - b_k
+        if "soft_output_upper" in qp.constraint_blocks:
+            sl_high = qp.constraint_blocks["soft_output_upper"]
+            qp.bu[sl_high] = self._r_max + soft_base - b_k
+
+
+class MPCRegulator(CondensedHorizon):
+    """
+    Condensed finite-horizon LQ/MPC regulator (Slides 12-33).
+    Precomputes prediction matrices and preconditions the QP once at construction;
+    each online solve updates only g, rho, bl, and bu.
+    """
+
+    def __init__(self, model: NormalForm, spec: RegulatorSpec, precondition: bool = True):
+        super().__init__(model, spec.N)
+        self.spec = spec
+        N, nu = spec.N, model.nu
+
+        # Objective weights & linear maps
+        self.Wz_bar = block_diag_repeat(spec.Wz, N)
+        self.Wu_bar = block_diag_repeat(spec.Wu, N)
+        self.Wdu_bar = block_diag_repeat(spec.Wdu, N)
+
+        Hz = hz_matrix(self.Gamma, spec.Wz, N)
+        Hu = hu_matrix(spec.Wu, N)
+        Hdu = hdu_matrix(spec.Wdu, self.Lambda, N)
+
+        self.Mz = mz_matrix(self.Gamma, spec.Wz, N)
+        self.Mu = mu_matrix(spec.Wu, N)
+        self.Mdu = mdu_matrix(spec.Wdu, self.Lambda, self.I0, N)
+
+        qp = QuadraticProgram(H=Hz + Hu + Hdu, g=np.zeros(N * nu), rho=0.0)
+
+        self.add_constraints(qp, spec.input_constraints, spec.soft_output_constraints)
         self.qp = qp.precondition() if precondition else qp
 
     def update_qp(
@@ -952,22 +976,7 @@ class MPCRegulator:
         vdu = self.Wdu_bar @ (self.I0 @ u_prev)
         self.qp.rho = 0.5 * float(vz @ vz + vu @ vu + vdu @ vdu)
 
-        # Update rate-of-movement bounds
-        if "input_rate" in self.qp.constraint_blocks:
-            sl = self.qp.constraint_blocks["input_rate"]
-            shift = self.I0 @ u_prev
-            self.qp.bl[sl] = self._du_min + shift
-            self.qp.bu[sl] = self._du_max + shift
-
-        # Update soft output bounds (absolute bands, or offsets from R_k when relative)
-        soft_base = R_vec if self._soft_relative else 0.0
-        if "soft_output_lower" in self.qp.constraint_blocks:
-            sl_low = self.qp.constraint_blocks["soft_output_lower"]
-            self.qp.bl[sl_low] = self._r_min + soft_base - b_k
-        if "soft_output_upper" in self.qp.constraint_blocks:
-            sl_high = self.qp.constraint_blocks["soft_output_upper"]
-            self.qp.bu[sl_high] = self._r_max + soft_base - b_k
-
+        self.update_bounds(self.qp, b_k, u_prev, R_vec)
         if self.qp._cache:
             self.qp.sync_cache_rhs()
         return b_k

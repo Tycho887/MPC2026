@@ -1,3 +1,151 @@
+% Chapter guide
+% Here, please use the code from
+
 \chapter{Nonlinear MPC}
+\label{chap:problem12}
 
+The regulator predicts how the four masses change with the pump flows using
+the nonlinear balances of Chapter~\ref{chap:problem2}. This requires an
+estimate of the unmeasured upper-tank masses and inflows. The same filter
+also supplies the one-step level predictions used to fit the plant parameters.
 
+\section{Continuous-discrete state estimation}
+\label{sec:p12-estimator}
+
+The simulation plant follows the mass SDE in \eqref{eq:p2-sde} and the
+sampled sensor model in \eqref{eq:p2-noisy-sensor}. For estimation, augment
+the four masses $m$ with the two mean upper-tank inflows $d$. Writing
+$x_a=(m^\top,d^\top)^\top$, the filter model is
+\begin{equation}
+ dx_a=f_a(x_a,u)\,dt+L\,dW_a,\quad
+ f_a=\begin{bmatrix}f(m,u,d,p)\\0\end{bmatrix},\quad
+ L=\begin{bmatrix}\rho D s_f&0\\0&s_b I_2\end{bmatrix},\quad
+ y_k=C_a x_a(t_k)+v_k .
+ \label{eq:p12-filter-model}
+\end{equation}
+Here $D$ and $C_a=[C\;0]$ use the routing and level maps of
+\eqref{eq:p2-routing} and \eqref{eq:p2-output}. The independent Wiener
+increments in $W_a$ represent fluctuations in delivered volume with
+intensity $s_f$ and changes in mean inflow with intensity $s_b$.
+During feedback, $s_b=\sigma_b/\sqrt{T_s}$ gives the flow random walk
+of Table~\ref{tab:p6-settings} its specified variance per sample.
+
+Between sensor readings, the continuous-discrete extended Kalman filter
+(CD-EKF) propagates the estimate and covariance together by fourth-order
+Runge--Kutta integration,
+\begin{equation}
+ \dot{\hat x}_a=f_a(\hat x_a,u_k),\qquad
+ \dot P=F P+P F^\top+LL^\top,\qquad
+ F=\left.\frac{\partial f_a}{\partial x_a}\right|_{\hat x_a,u_k}.
+ \label{eq:p12-ekf}
+\end{equation}
+At each reading, the linear level map permits the measurement update of
+Section~\ref{sec:6_2} with $C_a$ and $R_{vv}=\sigma_y^2 I_2$. In particular,
+the innovation $e_k=y_k-C_a\hat x_{a,k}^-$ and its covariance
+$S_k=C_aP_k^-C_a^\top+R_{vv}$ are available before correction.
+
+\section{Prediction-error identification}
+\label{sec:p12-pem}
+
+Fit the outlet areas, pump splits, volume diffusion intensity and sensor
+standard deviation to a record of pump flows and noisy lower-tank readings.
+For each candidate $\theta=(a_1,\ldots,a_4,\gamma_1,\gamma_2,s_f,\sigma_y)$,
+initialize at its equilibrium under the known nominal flows. The identification
+experiment holds the mean inflows fixed, so $s_b=0$ and the initial
+covariance is zero. The criterion is the Gaussian innovation negative
+log likelihood, up to an additive constant,
+\begin{equation}
+ \hat\theta=\arg\min_\theta\ \tfrac12\sum_k
+ \left[\log\det S_k(\theta)+e_k(\theta)^\top S_k(\theta)^{-1}e_k(\theta)\right].
+ \label{eq:p12-pem}
+\end{equation}
+L-BFGS-B minimizes this criterion in log parameters, with each pump split
+bounded below one. Of the solutions obtained from the configured starts, retain the fit with the lowest training loss. In each record, the pumps independently switch to
+uniformly sampled deviations from nominal and hold them for a randomly
+selected number of samples.
+
+\begin{table}[H]\centering
+\caption{Identification and independent validation records. Sampling and
+nominal flows are given in Table~\ref{tab:p2-settings}.}\label{tab:p12-design}
+\begin{tabular}{@{}lrr@{}}\toprule
+ & Training & Validation \\ \midrule
+Pump intervals & \ExpValue{problem_12.pem_12_3.train_intervals} & \ExpValue{problem_12.pem_12_3.validation_intervals} \\
+Random seed & \ExpValue{problem_12.pem_12_3.train_seed} & \ExpValue{problem_12.pem_12_3.validation_seed} \\ \midrule
+Maximum pump deviations (cm$^3$/s), pumps 1 and 2 & \multicolumn{2}{c}{$(\ExpValue{problem_12.pem_12_3.excitation_amplitude})$} \\
+Hold length (samples), minimum and maximum & \multicolumn{2}{c}{$(\ExpValue{problem_12.pem_12_3.hold_intervals})$} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering
+\caption{Plant and fitted parameters, with root mean square errors (RMSE)
+on the independent validation record.}
+\label{tab:p12-parameters}
+\begin{tabular}{@{}lll@{}}\toprule
+Quantity & Plant & Estimate \\ \midrule
+$a_1,\ldots,a_4$ (cm$^2$) & \ExpValue{fourtank_constants.a} & 1.2237, 1.2295, 1.2364, 1.2192 \\
+$\gamma_1,\gamma_2$ & \ExpValue{fourtank_constants.gamma} & 0.5988, 0.7012 \\
+$s_f$ (cm$^3$/$\sqrt{\mathrm{s}}$) & \ExpValue{problem_2.diffusion} & 4.1869 \\
+$\sigma_y$ (cm) & \ExpValue{problem_2.sensor_sd} & 0.4942 \\ \midrule
+Validation RMSE (cm) & Plant parameters & Fitted parameters \\ \midrule
+One-step $y_1,y_2$ & 0.547, 0.495 & 0.548, 0.495 \\
+Filtered $h_1,\ldots,h_4$ & 0.069, 0.050, 0.047, 0.050 & 0.079, 0.052, 0.091, 0.134 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:p12-validation} compares the predictions made before each
+new reading. Table~\ref{tab:p12-parameters} scores those predictions against
+the noisy readings and the corrected levels against the four true simulated
+levels. Only the two lower levels are measured.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.96\linewidth]{tex/chapters/results/problem12/validation.pdf}
+\caption{Held-out lower-level readings and one-step predictions for the two
+parameter sets (left). Innovations for the fitted parameters are on the right.}
+\label{fig:p12-validation}
+\end{figure}
+
+\clearpage
+\section{Bound-constrained NMPC and closed-loop test}
+
+At sample $k$, let $\mathcal F_{T_s}$ be one RK4 integration interval of
+the fitted nonlinear drift. The regulator uses absolute pump flows $u_j$
+and four mass variables $m_j$ at each shooting node. With the estimated
+mean inflows held over the horizon, the prediction constraints are
+\begin{equation}
+ m_0=\hat m_k^+,\qquad
+ m_{j+1}=\mathcal F_{T_s}(m_j,u_j,\hat d_k^+;\hat\theta),\qquad
+ z_{j+1}=Cm_{j+1},\qquad 0\le j<N .
+ \label{eq:p12-shooting}
+\end{equation}
+Minimize the tracking and slack cost in \eqref{eq:p10-soft}, using
+$u_j-u_s$ for the pump-deviation penalty and the last applied flow for the
+first move penalty. The pump bounds and soft level band are those of
+Tables~\ref{tab:p9-bounds} and~\ref{tab:p10-band}, translated to absolute
+coordinates. IPOPT solves the resulting direct multiple-shooting problem.
+At each sample the previous solution is shifted by one interval to
+initialize the next solve.
+
+Compare the fitted NMPC and CD-EKF with the analytical, bias-augmented
+linear MPC from Chapter~\ref{chap:problem11}. Both run on the nonlinear SDE
+with the same reference steps, inflow changes and noise draws from the
+first paired realization of Table~\ref{tab:p11-design}. Both receive only
+their own two level readings and hold the current reference across the horizon.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.96\linewidth]{tex/chapters/results/problem12/trajectories.pdf}
+\caption{Closed-loop tank levels and applied pump flows for nonlinear and
+linear MPC. The shaded bands apply to the controlled lower levels.}
+\label{fig:p12-tracking}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Tracking RMSE and maximum realized excursion outside the soft
+band (cm), in lower-tank order, on the paired run.}\label{tab:p12-tracking}
+\begin{tabular}{@{}lrr@{}}\toprule
+Controller and observer & Tracking RMSE & Maximum excursion \\ \midrule
+Nonlinear MPC, CD-EKF & 0.575, 2.448 & 2.882, 2.457 \\
+Linear MPC, augmented KF & 0.574, 2.450 & 2.883, 2.444 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}

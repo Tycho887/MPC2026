@@ -1,1 +1,102 @@
+% Chapter guide
+% For chapter 11, this becomes different.
+% The exam specifically asks for a movie, and so we can include links to the repo where mp4 files are stored- and include snapshots in the report itself.
+% We define the linear and nonlinear plant- in both cases we start close to the equillibrium.
+% We then inject oscillations of increasingly large amplitude and see how the different control structures react.
+% The hypothesis is that the linear plant and linear models would agree optimally and closely approxiamte the nonlinear plant for small offsets, however for large offsets the linear approximation breaks down.
+%
+% The goal of the plot would be to show this at the same time:
+%
+% All three models should be shown in the same plot.
+
 \chapter{Closed-Loop Simulations}
+\label{chap:problem11}
+
+\section{Step tracking and disturbance rejection}
+
+Run each controller from Chapters~\ref{chap:problem8}--\ref{chap:problem10}
+on the nonlinear four-tank plant of Chapter~\ref{chap:problem2},
+equation~\eqref{eq:p2-sde}, and on its linearization at the same equilibrium
+from Section~\ref{sec:5_1}. Both plants start at the nominal masses and use
+the diffusion and sampled sensors of Chapter~\ref{chap:problem2}. For a
+given seed all controllers and both plants share the Brownian increments
+and sensor errors.
+
+At each sample the controller corrects its state estimate with the noisy
+levels, optimizes the pump plan, and sends its first command to the plant.
+The observer predicts the next state using the pump flows actually applied
+after the physical actuator limits. The step-tracking experiment supplies
+the current setpoint at every prediction step. It uses both prediction
+models and both observer designs from Chapter~\ref{chap:problem8}.
+
+\begin{table}[H]\centering
+\caption{Closed-loop settings. The period and amplitudes apply to the sinusoidal experiment.}
+\label{tab:p11-design}
+\begin{tabular}{@{}ll@{}}\toprule
+Quantity & Setting \\ \midrule
+Simulation duration, sample and integration steps & Table~\ref{tab:p2-settings} \\
+Level references & Equilibrium targets from Chapter~\ref{chap:problem3} \\
+Persistent inflow steps $F_3,F_4$ & Times and increments in Table~\ref{tab:p6-settings} \\
+Physical pump limits (cm$^3$/s), lower / upper &
+$(\ExpValue{fourtank_constants.u_min})$ / $(\ExpValue{fourtank_constants.u_max})$ \\
+Step-tracking realizations, base seed & \ExpValue{problem_11.n_seeds}, \ExpValue{problem_11.base_seed} \\
+Sinusoidal period $P$ (s) & \ExpValue{problem_11.oscillation_period} \\
+Amplitude $a_j$ by cycle (cm) & \ExpValue{problem_11.oscillation_amplitudes} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:p11-error} uses the difference between each setpoint $r_k$
+and the true lower-tank levels $z_k$. Compute the error norm over each
+complete run, then average the norms over the paired realizations.
+
+\begin{table}[H]\centering
+\caption{Mean $\bigl(T_s\sum_k\|r_k-z_k\|_2^2\bigr)^{1/2}$ in
+cm$\sqrt{\mathrm{s}}$ over \ExpValue{problem_11.n_seeds} paired seeds.
+Each pair gives the linear / nonlinear plant mean.}
+\label{tab:p11-error}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Prediction model and filter & Unconstrained & Pump bounds & Pump and soft level bounds \\ \midrule
+Analytical, ordinary  & 83.2 / 89.2 & 85.9 / 91.8 & 113.4 / 114.2 \\
+Identified, ordinary  & 84.4 / 89.1 & 87.0 / 91.6 & 118.3 / 118.8 \\
+Analytical, augmented & 34.8 / 34.9 & 64.3 / 64.8 & 86.8 / 88.1 \\
+Identified, augmented & 34.8 / 34.9 & 64.3 / 64.7 & 86.4 / 87.6 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{Sinusoidal tracking and reference preview}
+
+To compare the two simulation plants over a range of levels, prescribe the
+same reference deviation $a_j\sin(2\pi t/P)$ for both tanks during cycle
+$j$. Table~\ref{tab:p11-design} gives the period $P$ and successive
+amplitudes $a_j$. Run each controller with the analytical bias-augmented
+observer, nominal mean inflows and the first paired noise realization.
+Figure~\ref{fig:p11-oscillations} shows the level trajectories and their
+difference for this experiment.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{tex/chapters/results/problem11/oscillations.pdf}
+\caption{Tank~1 reference and simulated level on the nonlinear plant (top).
+For each controller the lower panel shows the largest absolute level
+difference between plants across the two lower tanks at each sample.}
+\label{fig:p11-oscillations}
+\end{figure}
+
+The movie uses the step references and inflow changes of
+Table~\ref{tab:p11-design}. The soft-constrained controller runs on the
+nonlinear plant with the analytical bias-augmented observer. For this run,
+each optimization receives the future setpoints over the horizon.
+Figure~\ref{fig:p11-movie} shows two samples from the recording.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{tex/chapters/results/problem11/horizon-frames.pdf}
+\caption{Tank~1 history and prediction before and after the first reference
+change. The vertical line marks the current sample and the shading spans
+two predicted standard deviations on either side of the predicted level.}
+\label{fig:p11-movie}
+\end{figure}
+
+\textattachfile[mimetype=video/mp4,description={Closed-loop MPC with reference preview},color=0 0 0]{tex/chapters/results/problem11/mpc-preview.mp4}{\underline{Attached movie (MP4)}}\quad
+\href{https://github.com/Tycho887/MPC2026/blob/cleanup/tex/chapters/results/problem11/mpc-preview.mp4}{Repository copy}.
+
+\section{Discussion}

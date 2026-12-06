@@ -1,4 +1,72 @@
+% Chapter guide
+% This is much the same as chapter 9, however the main change is we discuss how the output constraint
+% can cause the problem to become infeasible with hard input and output constraints
+% as such a soft-output constraint is ideal. We can then discuss different options, like L2, huber or robust output activations.
+%
+%
+% For chapter 10 the code should be as follows:
+% 1. Define the problem and the equations and constraints.
+% 2. Define the OOP structure for constrained linear MPC.
+% 4. Define the experiment parameters in a table.
+% 5. Show the prediction.
+% 6. Discuss the results and compare to theory.
+
 \chapter{MPC with Input Constraints and Soft Output Constraints}
+\label{chap:problem10}
 
+In this problem, the MPC controller is extended to include both input constraints and soft output constraints. The input constraints represent the physical limitations of the pumps, whereas the output constraints are used to keep the water levels within the desired operating limits. Soft output constraints allow temporary violations by introducing slack variables. These violations are penalized in the objective function, allowing the optimization problem to remain feasible when the output limits cannot be satisfied completely.
 
-In this problem, the MPC controller is extended to include both input constraints and soft output constraints. The input constraints represent the physical limitation of the pumps where as the output constraints are used to keep the water levels within the desired operating liming. Soft ouput contraints allow temporary violations by introducing slack variables. These violations are penalized in the objective function, allowing the optimization problem to remain available when the output limits cannot be satisfied completely.
+\section{Level bounds and slack penalties}
+
+A pump command changes a tank level only as water enters or leaves the tank.
+If the entire set of levels reachable at a prediction step lies outside a
+required band, imposing both that band and the hard pump bounds in
+\eqref{eq:p9-bounds} makes the problem infeasible. Allow a lower slack
+$s_j\ge0$ and an upper slack $t_j\ge0$ for the two levels at each step $j$.
+With $z_j$ denoting block $j$ of the prediction in \eqref{eq:p8-prediction},
+the regulator minimizes
+\begin{align}
+ J_{\mathrm{soft}}
+ &=J(U)+\sum_{j=1}^N\left[
+   \alpha^\top(s_j+t_j)+\tfrac12\|W_s s_j\|_2^2+\tfrac12\|W_s t_j\|_2^2
+   \right], \label{eq:p10-soft}\\
+ z_{\min}-s_j &\le z_j\le z_{\max}+t_j,\qquad j=1,\ldots,N, \nonumber
+\end{align}
+subject also to the pump bounds. The per-tank weights $\alpha$ set the
+linear cost per centimetre of violation. The diagonal factor $W_s$ sets
+how quickly the marginal cost increases with the size of the violation.
+Both sides of the band use the same weights.
+
+\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9}
+quadratic program with the nonnegative slacks and the two level
+inequalities. The regulator updates the level bounds using $b_k$ and calls
+the same online solver for the pump plan and slacks.
+
+\clearpage
+\section{Single-horizon prediction}
+
+Use the model estimates, preview and weights of Table~\ref{tab:p8-design}
+and the pump bounds of Table~\ref{tab:p9-bounds}. The level band in
+Table~\ref{tab:p10-band} is fixed relative to equilibrium throughout the horizon.
+
+\begin{table}[H]\centering
+\caption{Soft level bounds and slack weights, in lower-tank order.}
+\label{tab:p10-band}
+\begin{tabular}{@{}ll@{}}\toprule
+Quantity & Value \\ \midrule
+Lower and upper level deviations (cm) &
+$(\ExpValue{problem_10.z_soft_min})$, $(\ExpValue{problem_10.z_soft_max})$ \\
+Linear penalty weights $\alpha$ & $(\ExpValue{problem_10.slack_l1})$ \\
+Quadratic penalty factor, diagonal of $W_s$ & $(\ExpValue{problem_10.slack_l2})$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{tex/chapters/results/problem10/soft_constrained_mpc.pdf}
+\caption{Predicted levels and reference with the soft band shaded (left),
+and planned pump flows with their hard bounds (right). All quantities are
+deviations from equilibrium.}
+\label{fig:p10-prediction}
+\end{figure}
+
+\section{Discussion}
