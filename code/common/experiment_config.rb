@@ -23,11 +23,14 @@ else
   flatten = lambda do |key, value|
     if value.is_a?(Hash)
       value.each { |k,v| flatten.call([key,k].reject(&:empty?).join('.'), v) }
+    elsif value.is_a?(Array) && value.first.is_a?(Hash)
+      # Expose tariff hours and prices as parallel columns in the report.
+      value.first.each_key { |k| flatten.call("#{key}.#{k}", value.map { |row| row.fetch(k) }) }
     else
       lines << "\\expandafter\\def\\csname exp.#{key}\\endcsname{#{Array(value).join(', ')}}"
     end
   end
-  flatten.call('', config.merge(settings.slice(*(8..11).map { |n| "problem_#{n}" })))
+  flatten.call('', config.merge(settings.slice(*(8..13).map { |n| "problem_#{n}" })))
   fit = config.fetch('problem_4')
   flatten.call('fit.percent', config['problem_2']['pump_step_percent'] *
     fit['step_scales'].fetch(fit['fit_step_index'] - 1))
