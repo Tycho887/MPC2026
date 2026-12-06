@@ -16,16 +16,27 @@ Aa = [A, G; 0, I], Ba = [B; 0], Ca = [C, 0]. Discrete models are exact
 zero-order-hold discretizations at Ts (default 5 s), matching
 discretizeLinearModel.m ('expm').
 
+``design_systems()`` packages the four combinations {analytic, identified} x
+{standard, offset-free} as ``MPC.NormalForm`` objects (with the Problem 6
+noise levels and the operating-point steady-state mapping), the common model
+source imported by the Problem 8-10 scripts.
+
 All signals are deviations from the operating point; physical flows/levels
 are recovered by adding u0, d0 and the steady-state values from
 ``steady_state()``.
 """
 from __future__ import annotations
 
+from collections import namedtuple
 from dataclasses import dataclass
 
 import numpy as np
 from scipy.linalg import expm
+
+try:
+    from common.MPC import NormalForm
+except ImportError:  # common/ itself on sys.path
+    from MPC import NormalForm
 
 # Physical parameters (fourTankParameters.m); units cm, g, s.
 OUTLET_AREA = 1.2272            # a_i [cm^2]
@@ -202,3 +213,128 @@ def identified_model(Ts: float = TS_DEFAULT, augmented: bool = False) -> StateSp
     """Problem 4 identified model, ZOH-discretized; optionally offset-free."""
     model = discretize(identified_continuous(), Ts)
     return offset_free(model) if augmented else model
+
+
+# ---------------------------------------------------------------------------
+# NormalForm source for the MPC problems (8-11)
+# ---------------------------------------------------------------------------
+
+# Noise levels of the Problem 6 filter designs (problem06/exam6.m).
+SIGMA_F = 5.0     # stochastic F3/F4 disturbance std [cm^3/s]
+SIGMA_Y = 0.5     # level measurement std [cm]
+SIGMA_ETA = 1.0   # random-walk increment std of the F3/F4 bias states
+
+DesignSystem = namedtuple("DesignSystem", ["label", "model", "nx_base"])
+"""One MPC design system: label, NormalForm, and base-state count.
+
+``nx_base`` counts the states of the underlying standard model; for
+offset-free systems the remaining states are the F3/F4 bias states, so a
+true disturbance estimate is placed in the initial state with
+``x0_dev[nx_base:] = w_true``.
+"""
+
+
+def _to_normal_form(model: StateSpaceModel, x_s_base: np.ndarray,
+                    augmented: bool) -> NormalForm:
+    nx_base = model.nx - (2 if augmented else 0)
+    x_s = np.concatenate([x_s_base, np.zeros(model.nx - nx_base)])
+    rww = SIGMA_F**2 * np.eye(2)
+    if augmented:
+        rww = np.block([[rww, np.zeros((2, 2))],
+                        [np.zeros((2, 2)), SIGMA_ETA**2 * np.eye(2)]])
+    op = steady_state()
+    return NormalForm(
+        A=model.A, B=model.B, Cy=model.C, Cz=model.C, G=model.G,
+        Rww=rww, Rvv=SIGMA_Y**2 * np.eye(2),
+        x_s=x_s, u_s=U0.copy(), y_s=op.h[:2].copy(), z_s=op.h[:2].copy(),
+    )
+
+
+def design_systems(Ts: float = TS_DEFAULT) -> tuple[DesignSystem, ...]:
+    """The four MPC design systems: {analytic, identified} x {standard, offset-free}.
+
+    All are deviation models around the [300;300]/[20;20] operating point with
+    measured and controlled outputs y = z = [h1, h2]. Steady-state points map
+    to physical units: u_s = U0, y_s = z_s = h0, x_s = m0 for the analytic
+    mass states and 0 for the identified realization states (which carry no
+    physical offset). The offset-free systems append the F3/F4 bias states.
+    """
+    op = steady_state()
+    systems = []
+    for label, builder, x_s_base in (
+        ("P5 analytic", analytic_model, op.m),
+        ("P4 identified", identified_model, np.zeros(6)),
+    ):
+        for augmented in (False, True):
+            model = builder(Ts, augmented=augmented)
+            suffix = " + offset-free" if augmented else ""
+            systems.append(DesignSystem(
+                label=label + suffix,
+                model=_to_normal_form(model, x_s_base, augmented),
+                nx_base=model.nx - (2 if augmented else 0),
+            ))
+    return tuple(systems)
+
+
+# ---------------------------------------------------------------------------
+# Nonlinear plant simulator (Problems 11-12)
+# ---------------------------------------------------------------------------
+
+class NonlinearFourTankPlant:
+    """Nonlinear four-tank SDE plant: port of fourTankDynamics.m with the
+    SDE convention of simulateFourTank.m (constant diffusion, so the update
+    is Euler-Maruyama with nonnegative-mass projection).
+
+    States are the four tank masses [g]. Per Ts sample the pump input u and
+    the disturbance d = d0 + bias + w_k with w_k ~ N(0, sigma_F^2 I) are held
+    and the mass balance is integrated with explicit Euler steps of dt.
+    Measurements are y = [h1, h2] + v, v ~ N(0, sigma_y^2 I); the controlled
+    outputs are the true lower-tank levels z = [h1, h2]. Same measure()/step(u)
+    interface as ``MPC.LinearPlant``, so closed-loop drivers are plant-agnostic.
+    """
+
+    def __init__(
+        self,
+        x0: np.ndarray | None = None,
+        u_s: np.ndarray = U0,
+        d0: np.ndarray = D0,
+        bias: np.ndarray | None = None,
+        Ts: float = TS_DEFAULT,
+        dt: float = 0.5,
+        sigma_F: float = SIGMA_F,
+        sigma_y: float = SIGMA_Y,
+        seed=None,
+    ):
+        op = steady_state()
+        self.u_s = np.asarray(u_s, dtype=float).reshape(2)
+        self.d0 = np.asarray(d0, dtype=float).reshape(2)
+        self.bias = np.zeros(2) if bias is None else np.asarray(bias, dtype=float).reshape(2)
+        self.Ts = float(Ts)
+        self.dt = float(dt)
+        self.sigma_F = float(sigma_F)
+        self.sigma_y = float(sigma_y)
+        self.rng = np.random.default_rng(seed)
+        self.x = op.m.copy() if x0 is None else np.asarray(x0, dtype=float).reshape(4).copy()
+        self.Q, self.U, self.D = routing()
+
+    def _levels(self) -> np.ndarray:
+        return np.maximum(self.x, 0.0) / (RHO * TANK_AREA)
+
+    def measure(self) -> tuple[np.ndarray, np.ndarray]:
+        """Return noisy measurement y_k and true controlled output z_k."""
+        h = self._levels()[:2]
+        v = self.rng.normal(0.0, self.sigma_y, 2) if self.sigma_y > 0 else np.zeros(2)
+        return h + v, h.copy()
+
+    def step(self, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Advance the plant one sample with held physical input u_k."""
+        u = np.asarray(u, dtype=float).reshape(2)
+        w = self.rng.normal(0.0, self.sigma_F, 2) if self.sigma_F > 0 else np.zeros(2)
+        d = self.d0 + self.bias + w
+        n_sub = max(1, int(round(self.Ts / self.dt)))
+        h_step = self.Ts / n_sub
+        for _ in range(n_sub):
+            q = OUTLET_AREA * np.sqrt(2.0 * GRAVITY * self._levels())
+            dx = RHO * (self.Q @ q + self.U @ u + self.D @ d)
+            self.x = np.maximum(self.x + h_step * dx, 0.0)
+        return self.measure()
