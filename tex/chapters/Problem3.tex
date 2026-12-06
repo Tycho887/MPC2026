@@ -1,75 +1,85 @@
+% Chapter guide
+% Here most of the math can be referenced from chapter 2, we don't need to redefine the routing matrix for instance.
+%
+% In fact, since the linearization proceedure is performed in chapter 5, we can instead move most of this derivation to chapter 5 and simply reference the results.
+% The main math which should be in chapter 3, is how we go from a linearized model to a decoupled model we can control using two SISO PID controllers, and how PIDtune can be used to fit controllers to this system, then how this can be discretized using Tustin's method.
+% For the step responses, we can reuse the exact same experiments as from chapter 2, this avoids having to recreate the plot, and instead shows how the new controller can change the earlier system.
+% We again should avoid redefining experimental parameters, we reuse the ones from chapter 2.
+%
+% We can simplify this chapter by dropping "independent linear and nonlinear feedback loops"
+% Instead we use the nonlinear stochastic plant defined in chapter 2.
+%
+% Using these changes, I believe we again can reduce chapter 3 to a single plot- namely being mostly similar to those of chapter 2, but now the hidden state is unknown, instead we plot the error and the controller response.
+%
+
 \chapter{PID Control}
 \label{chap:problem3}
 
-\section{Linear Model and Input--Output Pairing}
+\section{Pairing and static decoupling}
 
-The purpose of feedback is to regulate the two lower-tank levels using
-pump flows $F_1$ and $F_2$. The analytical pump-to-level transfer matrix $G_h$ is derived in Section~\ref{sec:5_1} at the equilibrium of Table~\ref{tab:p2-equilibrium}.
+The pump-to-level transfer matrix $G(s)$ in \eqref{eq:p5-analytical-structure}
+has one tank lag on each direct path and two on each cross path. Thus
+$F_1$ acts first on $h_1$, and $F_2$ on $h_2$. At the operating point
+in Table~\ref{tab:p2-equilibrium}, the relative gain array confirms this
+pairing. With the valve splits of Table~\ref{tab:p2-settings},
+\[
+ \Lambda=G(0)\circ G(0)^{-T}
+ =\begin{bmatrix}1.4&-0.4\\-0.4&1.4\end{bmatrix},
+\]
+where $\circ$ denotes elementwise multiplication. Each diagonal relative
+gain is positive. The negative cross gains indicate that closing the other
+loop would reverse the steady-state gain for a cross pairing.
 
-The direct paths $F_1\to h_1$ and $F_2\to h_2$ have one tank lag;
-the cross paths have two lags. This supports pairing pump 1 with tank 1
-and pump 2 with tank 2, although the loops interact.
-
-A quantitative check uses the relative gain array (RGA), with
-$\circ$ denoting elementwise multiplication:
+The static decoupler $W$ maps two virtual controller outputs $v$ into
+pump increments,
 \begin{equation}
- \Lambda=G_h(0)\circ\bigl(G_h(0)^{-1}\bigr)^T
- =\frac{1}{\gamma_1+\gamma_2-1}
- \begin{bmatrix}
- \gamma_1\gamma_2&-(1-\gamma_1)(1-\gamma_2)\\
- -(1-\gamma_1)(1-\gamma_2)&\gamma_1\gamma_2
- \end{bmatrix}.
-\end{equation}
-The positive diagonal relative gains favour the direct pairing.
-
-\section{Static Decoupling and Controller Equations}
-Let $G=G_h$. The static decoupler and effective plant are
-\begin{equation}
- W=G(0)^{-1},\qquad G_{\mathrm{eff}}(s)=G(s)W,\qquad
- G_{\mathrm{eff}}(0)=I_2.
+ W=G(0)^{-1},\qquad u=u_s+Wv,\qquad G_{\mathrm{eff}}(s)=G(s)W.
  \label{eq:p3-decoupler}
 \end{equation}
-Numerically, the implementation solves $G(0)W=I_2$ using MATLAB's
-backslash operator. Static decoupling removes interaction at zero
-frequency; $G_{\mathrm{eff}}(s)$ generally retains off-diagonal dynamics.
-It therefore does not produce two fully independent SISO plants.
+Since $G_{\mathrm{eff}}(0)=I_2$, each virtual input changes only its
+paired level in steady state. The different tank lags still couple the
+levels during transients.
 
-For error $e=r-y$ and virtual control $v$, the control law is
-\begin{equation}
- v(s)=C_{\mathrm{diag}}(s)e(s),\qquad
- u=u_s+Wv,\qquad C_{\mathrm{diag}}=\operatorname{diag}(C_1,C_2).
-\end{equation}
-The standard controller structures are
-\begin{equation}
- C_i^{\mathrm P}(s)=K_{p,i},\qquad
- C_i^{\mathrm{PI}}(s)=K_{p,i}+\frac{K_{i,i}}{s},\qquad
- C_i^{\mathrm{PID}}(s)=K_{p,i}+\frac{K_{i,i}}{s}
-                       +\frac{K_{d,i}s}{1+T_{f,i}s}.
-\end{equation}
-The derivative filter $T_{f,i}>0$ limits high-frequency noise amplification.
-For an ideal unit-static-gain effective plant, P control leaves the
-constant-reference error $e_{i,\infty}=r_i/(1+K_{p,i})$ in deviation
-coordinates. Integral action can remove constant offsets when the closed
-loop is stable and the requested equilibrium is feasible. Derivative
-feedback may improve transients, but its noise sensitivity must be evaluated.
+\section{Controller design}
 
-The two diagonal channels of $G_{\mathrm{eff}}$ are tuned with \texttt{pidtune} and discretized using the Tustin substitution $s=(2/T_s)(z-1)/(z+1)$.
+For each diagonal element of $G_{\mathrm{eff}}$, MATLAB's \texttt{pidtune}
+fits a SISO controller for reference tracking at the common crossover
+frequency in Table~\ref{tab:p3-gains}. Each loop uses the measured level
+error $e_i=r_i-y_i$. The controller form and the Tustin substitution used
+to implement it at the sampling interval of Table~\ref{tab:p2-settings} are
+\begin{equation}
+ v_i(s)=\left(K_{p,i}+\frac{K_{i,i}}{s}
+       +\frac{K_{d,i}s}{1+T_{f,i}s}\right)e_i(s),\qquad
+ s=\frac{2}{T_s}\frac{z-1}{z+1}.
+\end{equation}
+P uses only the proportional term, PI adds the integral term, and PIDF
+includes the filtered derivative. The regulator clips the resulting pump
+commands to the actuator limits before applying them to the plant.
+
+\clearpage
+\section{Closed-loop response}
 \begin{table}[htbp]\centering
-\caption{Controller design and actuator settings.}
+\caption{Controller settings and continuous-time gains for the two virtual loops.}
+\label{tab:p3-gains}
 \begin{tabular}{lr}
-Parameter & Value \\\hline
-Controller types & \ExpValue{problem_3.controllers} \\
 Crossover frequency (rad/s) & \ExpValue{problem_3.crossover} \\
-Minimum pump flows (cm$^3$/s) & \ExpValue{fourtank_constants.u_min} \\
-Maximum pump flows (cm$^3$/s) & \ExpValue{fourtank_constants.u_max} \\
-\end{tabular}
-\end{table}
-\begin{table}[htbp]\centering
-\caption{Continuous controller gains before Tustin discretization.}\label{tab:p3-gains}
+Pump limits, min./max. (cm$^3$/s) &
+$(\ExpValue{fourtank_constants.u_min})$ / $(\ExpValue{fourtank_constants.u_max})$ \\
+\end{tabular}\par\smallskip
 \input{tex/chapters/results/problem03/table}
 \end{table}
-\section{Closed-loop experiment}
+
+The references in Figure~\ref{fig:p3-feedback} are the equilibrium levels
+for each pump setting in Figure~\ref{fig:p2-plants}. The controllers see
+the same held inflows and sensor errors as the open-loop comparison.
+P control leaves both levels below their final targets and moves the pumps
+most sharply in response to sensor noise. PI and PIDF drive the errors
+back towards zero after both steps. PIDF gives the smoother pump commands
+of these two tunings, with similar level tracking.
+
 \begin{figure}[htbp]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem03/feedback.pdf}
-\caption{Level tracking errors and applied pump flows on the held-disturbance plant. References are the equilibrium levels corresponding to the open-loop pump schedule in Figure~\ref{fig:p2-plants}.}\label{fig:p3-feedback}
+\caption{Reference minus true level (top) and applied pump flows (bottom)
+on the nonlinear held-inflow plant. The dashed curves show the open-loop experiment.}
+\label{fig:p3-feedback}
 \end{figure}

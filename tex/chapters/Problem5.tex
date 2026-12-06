@@ -1,173 +1,98 @@
-\chapter{Linearization and Discretization}
+% Chapter guide
+% Here we again redefine math from chapter 2 like routing matrices.
 
-\section{Linearizing Continuous-Time Models}
+\chapter{Linearization and Discretization}
+\label{chap:problem5}
+
+\section{Linearization at the nominal flows}
 \label{sec:5_1}
 
-The nonlinear dynamics and output relations are linearized around a stationary
-operating point $(x_s, u_s, d_s)$, with $u_s = [F_{1s}, F_{2s}]^T$ the nominal
-pump flows, $d_s = [F_{3s}, F_{4s}]^T$ the nominal disturbance flows, and
-$x_s = [m_{1s}, m_{2s}, m_{3s}, m_{4s}]^T$ the steady-state masses. The
-operating point satisfies the equilibrium conditions
-\begin{align}
-    0 &= f(x_s, u_s, d_s, p), & y_s &= g(x_s, p), & z_s &= h(x_s, p),
-\end{align}
-and the deviation variables are
-\begin{align}
-    X(t) &= x(t) - x_s, & U(t) &= u(t) - u_s, & D(t) &= d(t) - d_s, \\
-    Y(t) &= y(t) - y_s, & Z(t) &= z(t) - z_s.
-\end{align}
-
-\subsection{Deterministic Model}
-
-The only nonlinearity is Bernoulli's law for the gravity-driven outflows,
-$q_i = a_i \sqrt{2 g h_i}$. A first-order Taylor expansion of
-$f(x(t), u(t), d(t), p)$, $g(x(t), p)$ and $h(x(t), p)$ around
-$(x_s, u_s, d_s)$ gives
-\begin{align}
-    \dot{x}(t) &\approx f(x_s, u_s, d_s, p) + \frac{\partial f}{\partial x}(x_s, u_s, d_s, p)(x(t) - x_s) \nonumber \\
-    &\quad + \frac{\partial f}{\partial u}(x_s, u_s, d_s, p)(u(t) - u_s) + \frac{\partial f}{\partial d}(x_s, u_s, d_s, p)(d(t) - d_s),
-\end{align}
-and since $\dot{x}_s = f(x_s, u_s, d_s, p) = 0$, the linearized continuous-time
-deterministic model in deviation variables is
-\begin{align}
-    \dot{X}(t) &= A X(t) + B U(t) + G_d D(t), \\
-    Y(t) &= C X(t), \\
-    Z(t) &= C_z X(t).
-\end{align}
-Evaluating the partial derivatives of the mass balances with respect to the
-states $m_i$ yields the tank time constants
+Write $\delta x=x-x_s$, $\delta u=u-u_s$ and $\delta d=d-d_s$ for deviations
+from the equilibrium of Table~\ref{tab:p2-equilibrium}. Only the outlet
+flows in \eqref{eq:p2-drift} depend on the state. Differentiating
+\eqref{eq:p2-torricelli} gives a time constant for each tank,
 \begin{equation}
-    T_i = \frac{A_i}{a_i} \sqrt{\frac{2 h_{is}}{g}}, \quad \text{with} \quad h_{is} = \frac{m_{is}}{\rho A_i}, \quad i \in \{1, 2, 3, 4\},
+ \rho\left.\frac{\partial q_i}{\partial m_i}\right|_{m_{i,s}}
+ =\frac{1}{T_i},\qquad T_i=\frac{A_i}{a_i}\sqrt{\frac{2h_{i,s}}{g}}.
 \end{equation}
-and the system matrices are the Jacobians
+With the routing matrices of \eqref{eq:p2-routing} and the level map
+of \eqref{eq:p2-output}, the linearization becomes
 \begin{align}
-    A &= \frac{\partial f}{\partial x}(x_s, u_s, d_s, p) =
-    \begin{bmatrix}
-        -\frac{1}{T_1} & 0 & \frac{1}{T_3} & 0 \\
-        0 & -\frac{1}{T_2} & 0 & \frac{1}{T_4} \\
-        0 & 0 & -\frac{1}{T_3} & 0 \\
-        0 & 0 & 0 & -\frac{1}{T_4}
-    \end{bmatrix} \\
-    B &= \rho U,\qquad G_d=\rho D,\qquad C_z=C ,
+ A_c&=Q\operatorname{diag}(1/T_1,1/T_2,1/T_3,1/T_4),
+ &B_c&=\rho U, &E_c&=\rho D, \label{eq:p5-jacobian}\\
+ \delta\dot x&=A_c\delta x+B_c\delta u+E_c\delta d,
+ &\delta z&=C\delta x. &&\label{eq:p5-linear}
 \end{align}
-where $U,D$ and the level map $C$ are defined in Chapter~\ref{chap:problem2}.
+The deterministic model uses the specified disturbance deviation (zero
+for the nominal experiment) and measures $\delta y=\delta z$. The
+held-inflow model uses $\delta d=\eta_k$ over each sample. For the SDE
+the expansion gives $d\delta x=(A_c\delta x+B_c\delta u)\,dt+\Sigma\,dW$.
+The diffusion is constant, so evaluating the Jacobian changes only the
+drift. Both stochastic models use the sampled sensor in
+\eqref{eq:p2-noisy-sensor}.
 
-\subsection{Stochastic Nonlinear Model (ZOH)}
+\section{Transfer functions and sampled models}
 
-In the piecewise-constant stochastic model the unmeasured inflows are random
-variables held constant over each sampling interval, $d(t) = d_k$ for
-$t_k \le t < t_{k+1}$, and the measurements are corrupted by
-$v(t) \sim \mathcal{N}(0, R_{vv}(p))$. Because $d(t)$ is constant within each
-interval, the state is continuously differentiable there and the linearization
-is unchanged: the Jacobians coincide with the deterministic ones, and $v(t)$
-enters the sensor equation directly. Writing the inflow as its mean and a
-zero-mean piecewise-constant deviation, $d_k = d_s + D_k$ with
-$D_k \sim \mathcal{N}(0, Q_d)$, gives
-\begin{align}
-    \dot{X}(t) &= A X(t) + B U(t) + G_d D(t), \quad D(t) = D_k \text{ for } t_k \le t < t_{k+1} \\
-    Y(t) &= C X(t) + v(t), \quad v(t) \sim \mathcal{N}(0, R_{vv}(p)) \\
-    Z(t) &= C_z X(t).
-\end{align}
-
-\subsection{Stochastic Nonlinear Model (SDE)}
-
-In the stochastic differential equation formulation the inflows are driven by a
-Wiener process $\omega(t)$ with incremental covariance
-$\mathbb{E}\{d\omega(t)d\omega(t)^T\} = I \, dt$,
+For zero initial deviation the Laplace transform of \eqref{eq:p5-linear}
+gives $[G(s)\;G_d(s)]=C(sI-A_c)^{-1}[B_c\;E_c]$. Write
+$L_i(s)=(1+T_i s)^{-1}$ and $k_i=T_i/A_i$. The pump-to-level matrix is
 \begin{equation}
-    dx(t) = f(x(t), u(t), d(t), p) \, dt + \sigma(x(t), u(t), d(t), p) \, d\omega(t).
-\end{equation}
-Since $\omega(t)$ is nowhere differentiable, the model is linearized in
-It\^o form: the drift is expanded as above, while the diffusion is evaluated at
-the operating point, $G_\omega = \sigma(x_s, u_s, d_s, p)$. The inflows enter
-the mass balances of Tank 3 and Tank 4 linearly, so the diffusion is
-state-independent and $G_\omega = G_d \sigma_d$, with $\sigma_d$ scaling the
-intensity of the Wiener process, is exact. The linearized SDE system is
-\begin{align}
-    dX(t) &= \left( A X(t) + B U(t) + G_d D(t) \right) dt + G_\omega \, d\omega(t) \\
-    Y(t) &= C X(t) + v(t), \quad v(t) \sim \mathcal{N}(0, R_{vv}(p)) \\
-    Z(t) &= C_z X(t).
-\end{align}
-With the mean inflow at $d_s$ and all stochastic variation carried by the
-diffusion term, $D(t) = 0$ and the drift reduces to
-$(A X(t) + B U(t)) \, dt$.
-
-\section{Deriving Transfer Functions}
-
-\subsection{Deterministic Model}
-
-Combining the manipulated and disturbance inputs gives
-\[
- B^* = \begin{bmatrix} B & G_d \end{bmatrix},\qquad
- U^*(t) = \begin{bmatrix} U(t)^T & D(t)^T \end{bmatrix}^T .
-\]
-The state-space model is
-\begin{align}
-    \dot{X}(t) &= A X(t) + B^* U^*(t), & Y(t) &= C X(t),
-\end{align}
-and the Laplace transform under zero initial conditions gives the
-multivariable transfer function matrix
-\begin{equation}
-    H^*(s) = C(sI - A)^{-1} B^* = \begin{bmatrix} C(sI - A)^{-1} B & C(sI - A)^{-1} G_d \end{bmatrix},
-\end{equation}
-which provides the input-to-output and the disturbance-to-output transfer
-functions at once.
-
-\subsection{Zero-Order Hold Model}
-
-The zero-order-hold formulation follows the same path in discrete time. With
-the inputs held constant over each sampling interval, the model becomes
-\begin{align}
-    X_{k+1} &= \bar{A} X_k + \bar{B}^* U^*_k, & Y_k &= C X_k,
-\end{align}
-where $\bar{A}$ and $\bar{B}^* = \begin{bmatrix} \bar{B} & \bar{G}_d \end{bmatrix}$
-are obtained from the matrix exponential, and the Z transform gives
-\begin{equation}
-    H^*(z) = C(zI - \bar{A})^{-1} \bar{B}^*,
-\end{equation}
-the exact sampled-data response of the continuous zero-order-hold process.
-
-\subsection{Stochastic Differential Equation formulation}
-
-The SDE model has no classical transfer function, because the Wiener process is
-not differentiable and the It\^o integral does not commute with the Laplace
-transform. Applying It\^o's lemma to $e^{-st}X_t$ and integrating yields
-\begin{equation}
-    (sI - A) X(s) = X_0 + B U(s) + G_\omega \mathcal{W}(s),
-\end{equation}
-where $\mathcal{W}(s) = \int_0^\infty e^{-st} dW_t$ is the Laplace-transformed
-Wiener integral. The first two terms are the deterministic transfer functions of
-the preceding subsections, and the last is a shape-filtered noise process with
-the poles of $A$.
-
-\section{Comparison of Gains and Time Constants}
-\label{sec:p5-comparison}
-
-The analytical transfer functions are compared with the continuous-time
-models identified in Problem~4, given in \eqref{eq:p4-identified}.
-Both models map pump-flow deviations to lower-tank level deviations, so
-their gains have units of $\mathrm{cm/(cm^3/s)}$ and their time constants
-are in seconds. The operating point is given in Table~\ref{tab:p2-equilibrium}.
-\subsection{Analytical Input--Output Model}
-
-Using the matrices derived in Section~\ref{sec:5_1}, the pump-to-level transfer
-matrix is
-\begin{equation}
- G(s)=C(sI-A)^{-1}B
- =\begin{bmatrix}
- \dfrac{\gamma_1T_1/A_1}{1+T_1s}&
- \dfrac{(1-\gamma_2)T_1/A_1}{(1+T_1s)(1+T_3s)}\\[6pt]
- \dfrac{(1-\gamma_1)T_2/A_2}{(1+T_2s)(1+T_4s)}&
- \dfrac{\gamma_2T_2/A_2}{1+T_2s}
+ G(s)=\begin{bmatrix}
+ k_1\gamma_1 L_1 & k_1(1-\gamma_2)L_1 L_3\\
+ k_2(1-\gamma_1)L_2 L_4 & k_2\gamma_2 L_2
  \end{bmatrix}.
  \label{eq:p5-analytical-structure}
 \end{equation}
-The density cancels when mass states are converted to level outputs.
+The two upper-tank inflows have transfer matrix
+$G_d(s)=\operatorname{diag}(k_1 L_1 L_3,\, k_2 L_2 L_4)$ from
+$(F_3,F_4)$ to $(h_1,h_2)$. This maps the held disturbances to the continuous levels. In the SDE,
+$G_d(s)\operatorname{diag}(s_3,s_4)$ describes how the system shapes
+the two white-noise inflows.
+
+With pump commands held over $T_s$ (Table~\ref{tab:p2-settings}),
+integrating the linear dynamics over one interval gives
+\begin{equation}
+ A_d=e^{A_c T_s},\qquad
+ [B_d\;E_d]=\int_0^{T_s}e^{A_c\tau}[B_c\;E_c]\,d\tau .
+ \label{eq:p5-zoh}
+\end{equation}
+Thus $\delta x_{k+1}=A_d\delta x_k+B_d\delta u_k+w_k$ and
+$\delta z_k=C\delta x_k$. At the nominal disturbance $w_k=0$ in the
+deterministic model. In the held model $w_k=E_d\eta_k$. In the SDE
+each Brownian increment propagates for the remaining part of the sample,
+which gives the discrete process covariances
+\begin{equation}
+ Q_{\mathrm{held}}=E_d R_{dd}E_d^T,\qquad
+ Q_{\mathrm{SDE}}=\int_0^{T_s} e^{A_c\tau}\Sigma\Sigma^T e^{A_c^T\tau}\,d\tau .
+ \label{eq:p5-cov}
+\end{equation}
+The Van Loan matrix exponential gives the SDE covariance. Sampling is
+exact for the linear model. Accuracy on the nonlinear plant depends on how
+far the levels move from the point where the outlet slopes were evaluated.
+
+\section{Comparison with the step experiments}
+\label{sec:p5-comparison}
+
+All four fitted gains in Table~\ref{tab:p5-gains} exceed their local
+values, consistent with the finite-step effect in Figure~\ref{fig:p4-normalized}.
+For the $F_2$ to $h_1$ path, the fit yields nearly equal pole times even
+though the upper and lower tanks have distinct time constants at equilibrium.
+
 \begin{table}[htbp]\centering
-\caption{Analytical and identified gains and pole time constants at the common operating point.}\label{tab:p5-gains}
+\caption{Analytical and identified gains (cm per cm$^3$/s) and pole time
+constants at the common operating point.}\label{tab:p5-gains}
 \input{tex/chapters/results/problem05/table}
 \end{table}
-\begin{figure}[htbp]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem05/model_comparison.pdf}
-\caption{Analytical and identified discrete impulse coefficients on the shared sampling grid.}\label{fig:p5-markov}
+
+All three linearizations have the same pump-to-level Markov coefficients
+because they share $A_d,B_d,C$. Figure~\ref{fig:p5-markov} applies
+\eqref{eq:p4-markov} to compare them with the identified coefficients.
+Both models reproduce the immediate peak of each direct channel and the
+later peak of each cross channel. The fit puts the $F_2$ to $h_1$ peak
+later and the $F_1$ to $h_2$ peak earlier than the analytical model.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.94\linewidth]{tex/chapters/results/problem05/model_comparison.pdf}
+\caption{Discrete pump-to-level impulse coefficients from the equilibrium
+linearization (solid) and step-response fit (dashed).}\label{fig:p5-markov}
 \end{figure}

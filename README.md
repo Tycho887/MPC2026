@@ -1,6 +1,6 @@
 # NOTE FOR AGENTS
 
-I have defined a guide.md for most problems where I've noticed poor writing styles and unnecessary software structures.
+Chapter-specific notes on writing and software structure are in the `% Chapter guide` comments at the top of the corresponding `tex/chapters/ProblemN.tex` files. The shared MATLAB guidance is in [code/common/guide.md](code/common/guide.md).
 
 # MPC 2026 report monorepo
 

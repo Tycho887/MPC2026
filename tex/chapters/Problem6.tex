@@ -1,449 +1,91 @@
 \chapter{State Estimation for the Discrete-Time Linear System}
 
-\section{Linear State Space Models}
+\section{Discrete models for the estimator}
 \label{sec:6_1}
 
-
-A linear state space model in discrete time has the form
-
+Write $x,u,y,z$ in deviations from the nominal equilibrium. At the sample
+interval of Table~\ref{tab:p2-settings}, both models have the form
 \begin{align}
-    x_{k+1} &= A x_k + B u_k + G w_k, \label{eq:ss-state}\\
-    y_k     &= C x_k + v_k, \label{eq:ss-meas}\\
-    z_k     &= C_z x_k, \label{eq:ss-out}
+ x_{k+1}&=A_d x_k+B_d u_k+w_k, & w_k&\sim\mathcal N(0,Q_x), \label{eq:ss-state}\\
+ y_k&=Cx_k+v_k, & v_k&\sim\mathcal N(0,R_{vv}), \label{eq:ss-meas}\\
+ z_k&=Cx_k. &&\label{eq:ss-out}
 \end{align}
-
-with
-
-\begin{equation}
-  \begin{bmatrix} w_k \\ v_k \end{bmatrix} \sim N_{iid}\!\left(
-  \begin{bmatrix} 0 \\ 0 \end{bmatrix},
-  \begin{bmatrix} R_{ww} & R_{wv} \\ R_{vw} & R_{vv} \end{bmatrix}\right),
-  \qquad R_{wv}=0 .
-\end{equation}
-
-Here $u_k = [F_1 \; F_2]^T$ are the manipulated variables, $y_k = [h_1 \; h_2]_k^T$ are the measured variables and $z_k = [h_1 \; h_2]_k^T$ are the controlled variables, while the unmeasured flows $F_3$ and $F_4$ (the disturbances) are represented through the process noise $w_k$.\\
-
-In this section, the identified transfer function model from Problem 4 and the continuous-time linearized models from Problem 5 are converted to discrete-time linear models. All the linear models are expressed in deviation variables around the operating point presented in Section \ref{sec:5_1}. Zero-order hold is assumed for the pump flows, meaning that they are piecewise constant over each sampling interval, $u(t)=u_k$ for $t_k\le t<t_{k+1}=t_k+T_s$. The same holds for the disturbances $d(t)=d_k$ in the deterministic and the ZOH models, whereas the disturbances of the SDE model act continuously.
-
-\subsection{Problem 4 models}
-
-The Problem 4 model is an identified transfer function matrix from pump flows to levels, given in Section \ref{sec:4_4}. First, each element in the transfer function is written in the standard form
-
-\begin{align}
-    G_{ij}(s) = \frac{b^{ij}_0 s^{n_{ij}} + b^{ij}_1 s^{n_{ij}-1} + \dots + b^{ij}_{n_{ij}}}
-                     {s^{n_{ij}} + a^{ij}_1 s^{n_{ij}-1} + \dots + a^{ij}_{n_{ij}}},
-    \qquad b^{ij}_0=0,
-\end{align}
-
-with $n_{11}=n_{22}=1$ and $n_{12}=n_{21}=2$. Next, each element is realized as a state space model in observer canonical form
-
-\begin{align}
-  \dot x_{ij}(t) &= A_{c,ij}\,x_{ij}(t)+B_{c,ij}\,u_j(t), \\
-  y_{ij}(t) &= C_{ij}\,x_{ij}(t),
-\end{align}
-
-where
-
-\begin{equation}
-  A_{c,ij}=\begin{bmatrix}-a^{ij}_1&1&&\\-a^{ij}_2&0&\ddots&\\\vdots&&&1\\ -a^{ij}_{n_{ij}}&0&\cdots&0\end{bmatrix},\quad
-  B_{c,ij}=\begin{bmatrix}b^{ij}_1\\\vdots\\b^{ij}_{n_{ij}}\end{bmatrix},\quad
-  C_{ij}=\begin{bmatrix}1&0&\cdots&0\end{bmatrix}.
-\end{equation}
-
-As every element is strictly proper, with $b^{ij}_0=0$, there is no direct feedthrough ($D=0$) and $B_{c,ij}$ contains only the coefficients $b^{ij}_k$. For the four elements, this gives
-
-\begin{align}
-  G_{11}:&\quad A_{c,11} = -\frac{1}{\tau_{11}},\quad
-                B_{c,11} = \frac{K_{11}}{\tau_{11}},\quad
-                C_{11} = 1, \\
-  G_{22}:&\quad A_{c,22} = -\frac{1}{\tau_{22}},\quad
-                B_{c,22} = \frac{K_{22}}{\tau_{22}},\quad
-                C_{22} = 1, \\
-  G_{12}:&\quad A_{c,12} = \begin{bmatrix}-a^{12}_1&1\\-a^{12}_2&0\end{bmatrix},\quad
-                B_{c,12} = \begin{bmatrix}0\\ \dfrac{K_{12}}{\tau_{12,1}\tau_{12,2}}\end{bmatrix},\quad
-                C_{12} = \begin{bmatrix}1&0\end{bmatrix}, \\
-  G_{21}:&\quad A_{c,21} = \begin{bmatrix}-a^{21}_1&1\\-a^{21}_2&0\end{bmatrix},\quad
-                B_{c,21} = \begin{bmatrix}0\\ \dfrac{K_{21}}{\tau_{21,1}\tau_{21,2}}\end{bmatrix},\quad
-                C_{21} = \begin{bmatrix}1&0\end{bmatrix},
-\end{align}
-
-with
-
-\begin{equation}
-  a^{ij}_1=\frac{\tau_{ij,1}+\tau_{ij,2}}{\tau_{ij,1}\tau_{ij,2}},\qquad
-  a^{ij}_2=\frac{1}{\tau_{ij,1}\tau_{ij,2}},\qquad (i,j)\in\{(1,2),(2,1)\},
-\end{equation}
-
-where $K_{ij}$, $\tau_{ij}$ and $\tau_{ij,1},\tau_{ij,2}$ are the identified values of the respective element. Subsequently, each element is integrated over one sample, since the pump flows are piecewise constant (zero-order hold). Dropping the element indices,
-
-\begin{align}
-  x_{k+1} &= Ax_k + Bu_k, \qquad
-  A = e^{A_cT_s}, \quad B = \int_0^{T_s} e^{A_c\eta}\,\mathrm{d}\eta\,B_c
-\end{align}
-
-\begin{align}
-    \begin{bmatrix} A & B \\ 0 & I \end{bmatrix}
-  = \exp\!\left(\begin{bmatrix} A_c & B_c \\ 0 & 0 \end{bmatrix} T_s\right).
-\end{align}
-
-For the first-order elements $G_{11}$ and $G_{22}$ this yields
-
-\begin{align}
-  A_{11} &= e^{-T_s/\tau_{11}}, & B_{11} &= K_{11}\left(1-e^{-T_s/\tau_{11}}\right), \\
-  A_{22} &= e^{-T_s/\tau_{22}}, & B_{22} &= K_{22}\left(1-e^{-T_s/\tau_{22}}\right),
-\end{align}
-
-and $C_{11}=C_{22}=1$. For the second-order elements $G_{12}$ and $G_{21}$, the matrices $A_{ij}$ and $B_{ij}$ are computed numerically from the same matrix exponential. Their poles follow from the continuous-time poles: $A_{c,ij}$ has the eigenvalues $-1/\tau_{ij,1}$ and $-1/\tau_{ij,2}$, and the matrix exponential maps each eigenvalue $\lambda$ to $e^{\lambda T_s}$. Hence $A_{ij}$ has the eigenvalues $e^{-T_s/\tau_{ij,1}}$ and $e^{-T_s/\tau_{ij,2}}$. \\
-
-The output is $z_i=\sum_j G_{ij}u_j$, so the four realizations are combined into one continuous-time model
-
-\begin{equation}
-  \dot x(t)=A_cx(t)+B_cu(t),\qquad z(t)=Cx(t),\qquad
-  x=\begin{bmatrix}x_{11}\\x_{12}\\x_{21}\\x_{22}\end{bmatrix},
-\end{equation}
-
-with
-
-\begin{equation}
-  A_c = \begin{bmatrix}
-    A_{c,11} & 0        & 0        & 0 \\
-    0        & A_{c,12} & 0        & 0 \\
-    0        & 0        & A_{c,21} & 0 \\
-    0        & 0        & 0        & A_{c,22}
-  \end{bmatrix},
-\end{equation}
-
-\begin{equation}
-  B_c = \begin{bmatrix}B_{c,11}&0\\0&B_{c,12}\\B_{c,21}&0\\0&B_{c,22}\end{bmatrix},
-  \qquad
-  C = \begin{bmatrix}C_{11}&C_{12}&0&0\\0&0&C_{21}&C_{22}\end{bmatrix}.
-\end{equation}
-
-Applying the zero-order-hold formula to $(A_c,B_c)$ gives
-
-\begin{equation}
-  x_{k+1}=Ax_k+Bu_k,\qquad z_k=C_zx_k,\qquad x_k\in\mathbb{R}^6,
-\end{equation}
-
-where $C_z=C$, because the measured and the controlled variables are both $h_1$ and $h_2$.
-
-
-\subsection{Problem 5 models}
-\label{sec:ss61-p5}
-
-In Problem 5, the three models from Problem 2 (deterministic, ZOH and SDE) are linearized around the operating point into continuous-time models (see Section \ref{sec:5_1}),
-
-\begin{equation}
-  \dot x(t) = A_cx(t) + B_cu(t) + E_cd(t), \qquad
-  y(t) = Cx(t), \qquad z(t) = C_zx(t),
-\end{equation}
-
-where $x=[m_1\;m_2\;m_3\;m_4]^T$ are the masses in the four tanks, $d=[F_3\;F_4]^T$ are the unmeasured flows, and all variables are deviation variables. As for the Problem 4 model, the pump flows are controlled once per sample, so zero-order hold is used for the discretization. Since only the disturbance term differs between the models, the same solution over one interval can be used for all three models and has the form
-
-\begin{align}
-  x_{k+1} = e^{A_cT_s}x_k + \left(\int_0^{T_s} e^{A_c\eta}\,\mathrm{d}\eta\right)\left(B_cu_k + E_cd_k\right) = Ax_k + Bu_k + Ed_k,
-\end{align}
-
-where
-
-\begin{align}
-  A = e^{A_cT_s}, \quad
-  B = \int_0^{T_s} e^{A_c\eta}\,\mathrm{d}\eta\;B_c, \quad
-  E = \int_0^{T_s} e^{A_c\eta}\,\mathrm{d}\eta\;E_c,
-\end{align}
-
-and all three come from one matrix exponential,
-
-\begin{align}
-  \exp\!\left(\begin{bmatrix}
-    A_c & B_c & E_c \\
-    0 & 0 & 0 \\
-    0 & 0 & 0
-  \end{bmatrix} T_s\right) = \begin{bmatrix}
-    A & B & E \\
-    0 & I & 0 \\
-    0 & 0 & I
-  \end{bmatrix}.
-\end{align}
-
-The three disturbance terms are then discretized for each model. First, for the deterministic model the disturbances stay at their mean, $d_k=d_s$, which gives $d_k=0$ in deviation variables. The discrete linear model for the deterministic case is then
-
-\begin{align}
-  x_{k+1} = Ax_k + Bu_k, \qquad G = 0 .
-\end{align}
-
-Subsequently, for the ZOH model the flows $F_3$ and $F_4$ are over each sample defined as a random value around their mean, $d_k = w_k \sim N(0,Q_d)$ with $Q_d = \mathrm{diag}(\sigma^2_{F_3}, \sigma^2_{F_4})$. The full model is then
-
-\begin{align}
-  x_{k+1} = Ax_k + Bu_k + Ew_k, \qquad G = E, \qquad R_{ww} = Q_d,
-\end{align}
-
-Lastly, for the SDE model the disturbances are modeled using a Wiener process, adding directly to the mass balances of tank 3 and tank 4,
-
-\begin{align}
-  \mathrm{d}x = (A_cx + B_cu)\,\mathrm{d}t + \Sigma\,\mathrm{d}W, \qquad
-  \Sigma = \rho D\begin{bmatrix} s_3 & 0 \\ 0 & s_4 \end{bmatrix}
-         = E_c \begin{bmatrix} s_3 & 0 \\ 0 & s_4 \end{bmatrix},
-\end{align}
-
-with $s_3=s_4$ and $D$ selecting tanks 3 and 4. Here, the mean disturbance is zero in the deviation variables, and $\Sigma$ does not change during the linearization, as it does not depend on the state. The full solution is therefore the same as before, but now with an added stochastic integral,
-
-\begin{align}
-  x_{k+1} = Ax_k + Bu_k + w_k, \qquad
-  w_k = \int_{t_k}^{t_{k+1}} e^{A_c(t_{k+1}-\tau)}\,\Sigma\,\mathrm{d}W(\tau),
-\end{align}
-
-where $w_k$ is Gaussian with zero mean. By the It\^o isometry, and by substituting $\eta = t_{k+1}-\tau$, the covariance is
-
-\begin{align}
-  \overline{Q} = \int_0^{T_s} e^{A_c\eta}\,\Sigma\Sigma'\,e^{A_c'\eta}\,\mathrm{d}\eta,
-  \qquad \Sigma\Sigma' = \rho^2 \begin{bmatrix}
-    0 & 0 & 0 & 0 \\
-    0 & 0 & 0 & 0 \\
-    0 & 0 & s_3^2 & 0 \\
-    0 & 0 & 0 & s_4^2
-  \end{bmatrix}.
-\end{align}
-
-The integral is computed using one matrix exponential,
-
-\begin{align}
-  \exp\!\left(\begin{bmatrix}
-    -A_c & \Sigma\Sigma' \\
-    0 & A_c'
-  \end{bmatrix} T_s\right) = \begin{bmatrix}
-    \Phi_{11} & \Phi_{12} \\
-    0 & \Phi_{22}
-  \end{bmatrix}, \qquad A = \Phi_{22}', \quad \overline{Q} = \Phi_{22}'\Phi_{12},
-\end{align}
-
-meaning that $G=I$ and $R_{ww} = \overline{Q}$. Finally, the measurements are the levels in tank 1 and tank 2, which are measured with independent Gaussian noise and can therefore be expressed as
-
-\begin{align}
-  y_k = Cx_k + v_k, \qquad v_k \sim N(0,R_{vv}), \qquad R_{vv} = \sigma^2_v I, \qquad R_{wv} = 0,
-\end{align}
-
-The sensor noise is independent of the disturbance flows, so the cross-covariance is zero, and this holds for all three models from Problem 5.
-
-% Chapter 4 dealt with nonlinear models, and chapter 5 attempted to linearize them.
-
-% The chapter 4 model can therefore be modelled by an EKF, and the chapter 5 model as a standard linear Kalman Filter.
-
-% In all cases, the measurements remain h1 and h2, wheras the unknowns are [m1,m2,m3,m4,f1,f2,f3,f4]
-% We can treat the sensor inputs to f1 and f2 as noisy measurements, making it a virtual sensor.
-% This gives the observable:
-
-% y = [h1,h2,f1',f2']
-% x = [m1,m2,m3,m4,f1,f2,f3,f4]
-
-% From here, as the system in chapter 5 is linear, the continous-discrete transition is made by matrix exponentials at t + dt.
-
-% The system transition then becomes:
-
-% x = A*x + Gw_k
-% y = C*x + v_k
-
-% Where G is a mixing matrix for the noise, w_k and v_k are both stochastic noise terms, A is the state transition matrix and C is the observability matrix.
-
-% Relating this to previos sections, where x = Ax + Bu
-% Since the controls are not direct inputs, it becomes
-
-% A^* = [[A,B][0,I]]
-% C* = [C,0]
-
-% For the nonlinear case, the system can still be modeled as a system of ODEs, the EKF then represents a step of a multivariate Euler integrator based on the Jacobian of the nonlinear STM.
-
-
-\section{Dynamic and Static Kalman Filters}
+The process and sensor noise sequences are white and mutually independent.
+
+For the analytical design, $x$ contains the four mass deviations.
+Chapter~\ref{chap:problem5} gives its sampled matrices and the choices
+$Q_x=0$, $Q_{\mathrm{held}}$ and $Q_{\mathrm{SDE}}$ in \eqref{eq:p5-cov}.
+The two stochastic cases are used for filter evaluation.
+
+Realizing each direct channel with one state and each cross channel with two
+gives six states for \eqref{eq:p4-identified}. A fitted cross channel
+$b/(s^2+a_1s+a_2)$ has the observer-form realization
+\[
+ A_{ij}=\begin{bmatrix}-a_1&1\\-a_2&0\end{bmatrix},\qquad
+ B_{ij}=\begin{bmatrix}0\\b\end{bmatrix},\qquad C_{ij}=[1\;0].
+\]
+Each pump drives its two blocks and each measured level sums its two
+channel outputs. To infer the external inflow paths that the pump tests
+leave undetermined, use the routing in \eqref{eq:p2-routing}. Each external
+inflow enters an upper tank in full. Dividing out the pump splits gives
+$\widehat G_{12}/(1-\gamma_2)$ from $F_3$ to $h_1$ and
+$\widehat G_{21}/(1-\gamma_1)$ from $F_4$ to $h_2$. Using the corresponding
+disturbance columns as $E_c$ gives $A_d,B_d,E_d$ by \eqref{eq:p5-zoh}.
+For held noise use the first covariance in \eqref{eq:p5-cov}. For SDE
+noise use the second with $\Sigma=E_c\operatorname{diag}(s_3,s_4)$.
+This expresses the process uncertainty in the fitted model's own coordinates.
+
+\section{Dynamic and static Kalman filters}
 \label{sec:6_2}
 
-In this section, a static and a dynamic Kalman filter are designed for the identified linear model from Problem 4 and the linearized models from Problem 5. The static Kalman filter uses a constant gain from the stationary solution, while the dynamic Kalman filter recomputes the gain at every sample. In this case, the unknown disturbance flows $F_3$ and $F_4$ are implemented as stochastic variables without step changes.\\
+Let $(\hat x_k^-,P_k^-)$ denote the prediction before using $y_k$, and
+$(\hat x_k^+,P_k^+)$ the corrected estimate. Starting with zero mean
+deviation and the prior variances from Table~\ref{tab:p6-settings}, the
+dynamic filter first corrects its prediction using the innovation $e_k$,
+\begin{align*}
+ e_k&=y_k-C\hat x_k^-, & S_k&=CP_k^-C^T+R_{vv}, & K_k&=P_k^-C^T S_k^{-1},\\
+ \hat x_k^+&=\hat x_k^-+K_k e_k, & P_k^+&=P_k^- -K_k S_k K_k^T .
+\end{align*}
+It then predicts the next state and covariance using the known pump input,
+\[
+ \hat x_{k+1}^-=A_d\hat x_k^++B_d u_k,\qquad
+ P_{k+1}^-=A_dP_k^+A_d^T+Q_x.
+\]
+The static filter takes $P^-$ at the stabilizing fixed point of this
+recursion (the discrete algebraic Riccati equation) and uses its constant
+measurement gain $K$ from the first sample. The state update and prediction
+are identical for both designs. Their gains differ during initialization
+and converge when the covariance recursion settles.
 
-The Kalman filters are designed for the discrete-time models derived in Section \ref{sec:6_1},
+\section{Persistent inflow changes}
 
-\begin{align}
-  x_{k+1} = Ax_k + Bu_k + Gw_k, \qquad y_k = Cx_k + v_k, \qquad z_k = C_zx_k,
-\end{align}
-
-with the initial state $x_0\sim N(\bar x_0,P_0)$ and the noise sequences $w_k\sim N_{iid}(0,Q)$ and $v_k\sim N_{iid}(0,R)$. The process noise and the measurement noise are independent of each other and of $x_0$, so $S=\mathrm{Cov}(w_k,v_k)=0$. Here $y_k=[h_1\;h_2]^T_k$ are the measured levels and $R=\sigma_v^2I$. The same covariances were called $R_{ww}=Q$, $R_{vv}=R$ and $R_{wv}=S$ in Section \ref{sec:6_1}. The deterministic model from Problem 5 has $G=0$ and therefore no process noise to estimate, so no filter is designed for it. The models for which a Kalman filter is designed are listed in Table \ref{tab:6_2}.
-
-\begin{table}[ht]
-  \centering
-  \begin{tabular}{lcc}
-    \hline
-    Model & $G$ & $Q$ \\
-    \hline
-    Problem 5, ZOH & $E$ & $\mathrm{diag}(\sigma_{F_3}^2,\sigma_{F_4}^2)$ \\
-    Problem 5, SDE & $I$ & $\bar Q$ \\
-    Problem 4, ZOH & $E_B$ & $\mathrm{diag}(\sigma_{F_3}^2,\sigma_{F_4}^2)$ \\
-    Problem 4, SDE & $I$ & $\bar Q_B$ \\
-    \hline
-  \end{tabular}
-  \caption{Models for which a Kalman filter is designed.}
-  \label{tab:6_2}
-\end{table}
-
-\subsection{Disturbance models}
-
-For the Problem 5 models, the disturbance models follow from the physics: the unknown flows $F_3$ and $F_4$ enter tank 3 and tank 4, respectively, either as a random value held constant over the sample (ZOH) or as a Wiener process directly in the mass balances (SDE). For the Problem 4 model, only the pump flows were varied in the step responses, so the identified model has no disturbance path and the disturbance entry is an assumption. The flow $F_3$ enters tank 3 with gain 1, whereas $F_2$ enters tank 3 with gain $1-\gamma_2$, so the transfer function from $F_3$ to $h_1$ is $G_{12}(s)/(1-\gamma_2)$. The same logic gives $G_{21}(s)/(1-\gamma_1)$ from $F_4$ to $h_2$. In the realization of Section \ref{sec:6_1} this means
-
-\begin{align}
-  B_d = \begin{bmatrix}
-    0 & 0 \\
-    \dfrac{1}{1-\gamma_2}B_{c,12} & 0 \\
-    0 & \dfrac{1}{1-\gamma_1}B_{c,21} \\
-    0 & 0
-  \end{bmatrix},
-\end{align}
-
-and a zero-order hold of $[B_c\;\;B_d]$ gives $B$ and the discrete disturbance matrix $E_B$, which is used as $G$ in the ZOH model. For the SDE model, $\Sigma_B=B_d\,\mathrm{diag}(s_3,s_4)$ is used with the Van Loan method, giving $G=I$ and $Q=\bar Q_B$. This choice relies on the known valve positions $\gamma_1$ and $\gamma_2$, and on the identified $G_{12}$ and $G_{21}$ being accurate.\\
-
-In all cases, the disturbances are modeled as white noise with zero mean, which is the assumption for the case without step changes. The ZOH and SDE models do not have the same disturbance intensity: a held flow with standard deviation $\sigma_F$ adds a variance of order $\sigma_F^2T_s^2$ per sample, whereas the SDE adds a variance of order $s^2T_s$. 
-
-\subsection{Dynamic Kalman filter}
-
-Let $\hat x_{k|k-1}$ denote the estimate of $x_k$ based on the measurements up to sample $k-1$ (the prediction), with error covariance $P_{k|k-1}$, and let $\hat x_{k|k}$ and $P_{k|k}$ be the estimate and its covariance after the measurement $y_k$ has been used (the filtered estimate). The dynamic Kalman filter alternates between a measurement update and a time update.\\
-
-In the measurement update, the difference between the measured and the predicted levels is the innovation $e_k$, and $R_{e,k}$ is its covariance, which consists of the uncertainty of the predicted levels and the sensor noise,
-
-\begin{align}
-  e_k &= y_k-C\hat x_{k|k-1}, & R_{e,k} &= CP_{k|k-1}C'+R .
-\end{align}
-
-The gains for the state and for the process noise are
-
-
-\begin{align}
-  K_{fx,k} &= P_{k|k-1}C'R_{e,k}^{-1}, & K_{fw,k} &= SR_{e,k}^{-1},
-\end{align}
-
-which give the filtered estimates and their covariances
-
-\begin{align}
-  \hat x_{k|k} &= \hat x_{k|k-1}+K_{fx,k}e_k, & P_{k|k} &= P_{k|k-1}-K_{fx,k}R_{e,k}K_{fx,k}', \\
-  \hat w_{k|k} &= K_{fw,k}e_k, & Q_{k|k} &= Q-K_{fw,k}R_{e,k}K_{fw,k}' .
-\end{align}
-
-In the time update, the estimate is moved one sample forward with the model, using the known input $u_k$,
-
-\begin{align}
-  \hat x_{k+1|k} &= A\hat x_{k|k}+Bu_k+G\hat w_{k|k}, \\
-  P_{k+1|k} &= AP_{k|k}A'+GQ_{k|k}G'-AK_{fx,k}S'G'-GSK_{fx,k}'A' .
-\end{align}
-
-The last two terms of $P_{k+1|k}$ correct for correlation between the process noise and the sensor noise. Here the two noises are independent, $S=0$, so $K_{fw,k}=0$, $\hat w_{k|k}=0$ and $Q_{k|k}=Q$, and the time update reduces to
-
-\begin{align}
-  \hat x_{k+1|k} &= A\hat x_{k|k}+Bu_k, & P_{k+1|k} &= AP_{k|k}A'+GQG' .
-\end{align}
-
-The filter is initialized with the mean and covariance of the initial state, $\hat x_{0|-1}=\bar x_0=0$ and $P_{0|-1}=P_0$.
-
-\subsection{Static Kalman filter}
-
-The covariance recursion of the dynamic filter does not depend on the measured data or on the input. Inserting $P_{k|k}$, $Q_{k|k}$ and the cross terms of the time update, and using $K_{fx,k}R_{e,k}=P_{k|k-1}C'$ and $K_{fw,k}R_{e,k}=S$, the prediction covariance satisfies
-
+The ordinary filter assumes that each flow deviation has zero mean. A
+lasting step therefore produces a systematic one-step prediction error.
+Introduce two inflow biases $b_k$ that follow a random walk
+$b_{k+1}=b_k+\xi_k$. The mean bias persists between samples and enters
+the plant through the discrete inflow matrix $E_d$. For augmented state
+$(x_k^T,b_k^T)^T$, use
 \begin{equation}
-  P_{k+1|k}=AP_{k|k-1}A'+GQG'-K_{px,k}R_{e,k}K_{px,k}',
+ A_a=\begin{bmatrix}A_d&E_d\\0&I_2\end{bmatrix},\quad
+ B_a=\begin{bmatrix}B_d\\0\end{bmatrix},\quad
+ C_a=[C\;0],\quad Q_a=\operatorname{diag}(Q_x,\sigma_b^2 I_2),
 \end{equation}
+where $\sigma_b$ is the per-sample random-walk standard deviation.
+Both filters can now estimate a constant increment from the level
+innovations. For these stable plant models the added unit modes are
+observable if $C(I-A_d)^{-1}E_d$ has full column rank. Each inferred
+inflow has a nonzero steady gain to a different lower tank, satisfying
+this condition for both designs.
 
-with $K_{px,k}=AK_{fx,k}+GK_{fw,k}$. Since $K_{px,k}R_{e,k}=AP_{k|k-1}C'+GS=:M_k$, this is
-
-\begin{align}
-  P_{k+1|k}&=AP_{k|k-1}A'+GQG'-M_kR_{e,k}^{-1}M_k', & M_k&=AP_{k|k-1}C'+GS .
-\end{align}
-
-If the prediction covariance converges, $P_{k+1|k}=P_{k|k-1}=P$ for large $k$, then $P$ satisfies the discrete algebraic Riccati equation
-
-\begin{equation}
-  P=APA'+GQG'-(APC'+GS)\big(CPC'+R\big)^{-1}(APC'+GS)' ,
-\end{equation}
-
-which for $S=0$ is
-
-\begin{equation}
-  P=APA'+GQG'-APC'\big(CPC'+R\big)^{-1}CPA' .
-\end{equation}
-
-The constant gains and covariance are
-
-\begin{align}
-  R_e&=CPC'+R, & K_{fx}&=PC'R_e^{-1}, \\
-  K_{fw}&=SR_e^{-1}, & P_f&=P-K_{fx}R_eK_{fx}',
-\end{align}
-
-and the measurement and time updates defined for the dynamic filter are then used with these constant matrices. Combining them gives the one-step predictor form
-
-\begin{equation}
-  \hat x_{k+1|k}=A\hat x_{k|k-1}+Bu_k+K_{px}e_k,\qquad K_{px}=AK_{fx}+GK_{fw},
-\end{equation}
-
-with $K_{px}=AK_{fx}$ for $S=0$. Since the covariances do not depend on the measured data, the gains are computed only once before the simulation. 
-
-\subsection{Kalman filters with step changes}
-
-The Kalman filters should now be implemented in the same way as the previous section, however the steady set offset will be removed and the stochastic variables will now contain step changes. This means that as the disturbance models in Section \ref{sec:6_2} are white noise with zero mean, if the flows then change with a constant step $\delta$ instead, entering the model through $E$, the filter will not know about it. The steady state offset therefore needs to be removed to make the disturbance model detectable. To do this, the models are augmented with integrating disturbance states defined by a random walk
-
-\begin{align}
-    s_{k+1} = s_k + \eta_k, \quad \eta_k \sim N_{iid}(0,Q_s), \quad Q_s = \sigma^2_sI
-\end{align}
-
-The disturbance acts on the states through $B_s$ and on the measurement through $C_s$. Here $B_s = E$ and $C_s = 0$ is used to include $s$ as a persistent part of the flows $F_3$ and $F_4$. Defining
-
-\begin{align}
-    x = \begin{bmatrix}
-        x \\
-        s
-    \end{bmatrix}, \quad w = \begin{bmatrix}
-        w \\
-        \eta
-    \end{bmatrix}
-\end{align}
-
-the augmented model can be expressed as
-
-\begin{align}
-    x_{k+1} = Ax_k + Bu_k + Gw_k, \quad y_k = Cx_k + v_k
-\end{align}
-
-where
-
-\begin{align}
-    A = \begin{bmatrix}
-        A & B_s \\
-        0 & I
-    \end{bmatrix}, \quad B = \begin{bmatrix}
-        B \\ 0
-    \end{bmatrix}, \quad G = \begin{bmatrix}
-        G & 0 \\
-        0 & I
-    \end{bmatrix}, \quad C = \begin{bmatrix}
-        C & C_s
-    \end{bmatrix}
-\end{align}
-
-Additionally, $S = 0$ and the covariance of $w_k$ is
-
-\begin{align}
-    Q = \begin{bmatrix}
-        Q & 0 \\
-        0 & Q_s
-    \end{bmatrix}
-\end{align}
-
-To achieve offset free estimation, it is assumed that ($C$,$A$) is detectable and that it is possible to stabilize ($A$,$B$). It is also required that he augmented model is detectable, meaning that
-
-\begin{align}
-    \mathrm{rank}\begin{bmatrix}
-        \lambda I - A & -B_s \\
-        C & C_s
-    \end{bmatrix} = n + n_s, \quad \forall \lambda =  \mathrm{eig} \left( \begin{bmatrix}
-        A & B_2
-    \end{bmatrix} \right)
-\end{align}
 \section{Filter experiments}
+
+For each noise model, the analytical and identified filters process the
+same measurements from the linear plant, then the same measurements
+from the nonlinear plant. Each plant is run once with nominal mean inflows
+and once with the persistent steps in Table~\ref{tab:p6-settings}.
+
 \begin{table}[htbp]\centering
-\caption{Filter priors and disturbance-step settings. The process and sensor amplitudes are those of Problem 2.}
+\caption{Filter priors and disturbance-step settings. The process and sensor amplitudes are in Table~\ref{tab:p2-settings}.}\label{tab:p6-settings}
 \begin{tabular}{lr}
 Parameter & Value \\\hline
 Inflow bias event times (s) & \ExpValue{problem_6.bias_times} \\
@@ -455,12 +97,27 @@ Initial inflow bias SD (cm$^3$/s) & \ExpValue{problem_6.bias_prior_sd} \\
 Final bias window (s) & \ExpValue{problem_6.bias_window} \\
 \end{tabular}
 \end{table}
+Without steps, both filters track the linear plant well when its analytical
+model is used (Table~\ref{tab:p6-results}). The identified design has larger
+errors on the linear SDE plant, but gives smaller errors for both levels on
+the nonlinear SDE record. The fitted and analytical models approximate the
+plant at different operating conditions, as seen in Table~\ref{tab:p5-gains}.
+For a given design the static and dynamic filters give similar whole-run
+RMSEs and agree to the reported precision on the final-window bias.
+
+On the nonlinear held-inflow plant, the ordinary analytical filter
+underpredicts tank 1 by 1.61~cm and overpredicts tank 2 by 0.86~cm on
+average over the final window. Figure~\ref{fig:p6-filters} shows the two
+bias estimates adapting after the inflow steps. With augmentation the
+corresponding errors fall to 0.11~cm and less than 0.01~cm. The same
+reduction in bias magnitude occurs for both levels on every test record.
+
 \begin{table}[htbp]\centering
 \caption{Pairs give lower-tank 1 and 2 errors in cm. RMSE uses filtered levels without disturbance steps. Bias is the final-window mean one-step prediction minus truth after the steps, for the ordinary and augmented filters.}\label{tab:p6-results}
-\scriptsize\setlength{\tabcolsep}{3pt}
+\small\setlength{\tabcolsep}{3pt}
 \input{tex/chapters/results/problem06/table}
 \end{table}
-\begin{figure}[htbp]\centering
+\begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem06/filter_comparison.pdf}
 \caption{One-step level predictions and estimated inflow biases on the nonlinear held-disturbance plant with the analytical filter design.}\label{fig:p6-filters}
 \end{figure}

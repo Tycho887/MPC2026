@@ -1,8 +1,26 @@
+% Chapter guide
+% Here again, we should reuse the plants of chapter 2.
+%
+% We can use the same experimental values of chapter 2, but simply scale them by a constant factor.
+% The written page is too verbose, defines experimental parameters in the middle of text instead of collecting them in a table.
+% There are also way too many plots, we can consider having a single plot for 4 part 3,
+% 4 part 5,
+% and a single plot for 4 part 6.
+%
+% Currently chapter 4 takes almost 15 pages
+
 \chapter{Nonlinear Simulation -- Step Responses}
 \label{chap:problem4}
 
+Each experiment steps one pump and holds the other at the operating point
+of Table~\ref{tab:p2-equilibrium}. The step occurs at the first pump event
+from Table~\ref{tab:p2-settings}, leaving the rest of the record for
+settling. Table~\ref{tab:p4-settings} scales that chapter's pump increment,
+SDE diffusion and sensor noise to obtain the three amplitudes and three
+noise levels.
+
 \begin{table}[htbp]\centering
-\caption{Isolated single-pump steps about the Problem 2 equilibrium. Each pump is stepped at the first event time.}
+\caption{Isolated step experiments relative to the shared settings.}\label{tab:p4-settings}
 \begin{tabular}{lr}
 Parameter & Value \\\hline
 Multipliers of the Problem 2 pump step & \ExpValue{problem_4.step_scales} \\
@@ -14,90 +32,75 @@ Pre-step baseline window (s) & \ExpValue{problem_4.baseline_window} \\
 \end{table}
 \section{Normalized Step Responses}
 
-For input \(j\) and output \(i\), define the normalized response
+For a step $\Delta F_j$ at $t_s$, subtract the pre-step level and divide by
+the change in flow. For the measured output the baseline $\widehat h_{i,0}$
+is its pre-step sample mean. The corresponding deterministic baseline is
+the equilibrium level $h_{i,s}$,
 \begin{equation}
- S_{ij}(\tau;\Delta F_j)=
- \frac{h_i(t_s+\tau)-h_{i,s}}{\Delta F_j},\qquad \tau\geq0.
+ \widehat S_{ij}(\tau)=\frac{y_i(t_s+\tau)-\widehat h_{i,0}}{\Delta F_j},
+ \qquad S_{ij}(\tau)=\frac{h_i(t_s+\tau)-h_{i,s}}{\Delta F_j}.
  \label{eq:p4-normalization}
 \end{equation}
-For measured data, the baseline \(\widehat h_{i,0}\) is the mean measurement in the baseline window before the step at \(t_s\), so
-\[
-\widehat S_{ij}=(y_i-\widehat h_{i,0})/\Delta F_j.
-\]
-The result is the response per unit pump increment in
-\(\mathrm{cm/(cm^3/s)}\); it is not rescaled to unit final value. For an LTI
-plant, normalized responses to different step amplitudes would coincide.
+For a linear plant the deterministic curves for a given channel would coincide.
+The larger steps in Figure~\ref{fig:p4-normalized} give larger final gains.
+From \eqref{eq:p2-torricelli},
+the equilibrium level is proportional to the square of the outlet flow,
+so the level change per unit flow grows with step amplitude. In the noisy
+records, division by a small $\Delta F_j$ magnifies the scatter, especially
+on the weaker cross paths.
 
-For a lower-tank outlet-flow increment \(\Delta q_i=\beta_{ij}\Delta F_j\), with
-\begin{equation}
- [\beta_{ij}]=\begin{bmatrix}\gamma_1&1-\gamma_2\\1-\gamma_1&\gamma_2\end{bmatrix},
-\end{equation}
-the finite-step equilibrium gain is
-\begin{equation}
- \frac{\Delta h_i^*}{\Delta F_j}
- =\frac{q_{i,s}\beta_{ij}}{ga_i^2}
-  +\frac{\beta_{ij}^2\Delta F_j}{2ga_i^2}.
- \label{eq:p4-secant}
-\end{equation}
-The first term is the local linearized gain; the second explains the amplitude dependence of positive step tests.
-
-\begin{figure}[htbp]\centering
+\begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem04/normalized.pdf}
 \caption{Normalized lower-tank responses for each pump, amplitude and noise multiplier. The top row uses the deterministic plant.}\label{fig:p4-normalized}
 \end{figure}
 \section{Transfer Function Identification}
 \label{sec:4_4}
 
-The channel structure follows the analytical derivation in
-Section~\ref{sec:5_1}: direct channels contain one tank lag and
-cross channels contain two. The fitted models therefore have no zeros
-or explicit delay and take the forms
+For each pump, \texttt{fminsearch} fits the selected noisy record in
+Table~\ref{tab:p4-settings} by minimizing the sum of squared differences between its normalized
+measurements and the model's continuous unit-step response. The flow paths
+in \eqref{eq:p5-analytical-structure} give the channel orders,
 \begin{equation}
  \widehat G_{ii}(s)=\frac{K_{ii}}{1+\tau_{ii}s},\qquad
  \widehat G_{ij}(s)=\frac{K_{ij}}{(1+\tau_{ij,1}s)(1+\tau_{ij,2}s)},\quad i\ne j.
-\label{eq:p4-identified}\end{equation}
-The continuous-time least-squares backend fits the analytical unit-step
-responses of the one- and two-pole channels,
-\begin{align}
- s_1(\tau)&=K(1-e^{-\tau/T}),\\
- s_2(\tau)&=K\left[1-
- \frac{T_1e^{-\tau/T_1}-T_2e^{-\tau/T_2}}{T_1-T_2}\right],
-\end{align}
-to the normalized post-step measurements using least squares with \texttt{fminsearch}.
+ \label{eq:p4-identified}
+\end{equation}
+Figure~\ref{fig:p4-identification} compares this one fit with the deterministic
+records at all three step sizes. Table~\ref{tab:p4-validation}
+reports the root mean square error (RMSE) in level units, obtained by
+multiplying the normalized error by the flow increment.
+
+Both direct channels fit the middle step most closely. Their errors exceed
+one centimetre for the largest step.
+A useful local identification experiment changes one pump at a time, uses
+a step large enough to resolve the cross response above the sensor noise,
+and records long enough for the slower path to settle.
+
 \begin{table}[htbp]\centering
 \caption{Fitted channel parameters and validation RMSE in order of increasing pump-step amplitude.}\label{tab:p4-validation}
 \input{tex/chapters/results/problem04/table}
 \end{table}
-\begin{figure}[htbp]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem04/fit_validation.pdf}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.88\linewidth]{tex/chapters/results/problem04/fit_validation.pdf}
 \caption{Fitted unit-step responses against the separate deterministic records.}\label{fig:p4-identification}
 \end{figure}
 \section{Markov Parameters}
 
-The identified continuous-time model is discretized with a zero-order
-hold at $T_s=\ExpValue{problem_2.Ts}\ \mathrm{s}$, appropriate for pump commands held between
-samples. For a continuous realization $(A_c,B_c,C_c,D_c)$,
+Sample the fitted model using the common $T_s$ and the zero-order-hold map
+in \eqref{eq:p5-zoh}. With sampled realization $(A_d,B_d,C)$ and zero initial
+deviation, the impulse coefficients map each past pump increment to its
+contribution to the current level,
 \begin{equation}
- A_d=e^{A_cT_s},\qquad
- B_d=\int_0^{T_s}e^{A_c\tau}B_c\,d\tau,\qquad C_d=C_c,\quad D_d=D_c.
-\end{equation}
-The deviation model is
-$\delta x_{k+1}=A_d\delta x_k+B_d\delta u_k$ and
-$\delta z_k=C_d\delta x_k+D_d\delta u_k$.
-Its Markov coefficient matrices are
-\begin{equation}
- H_0=D_d,\qquad H_k=C_dA_d^{k-1}B_d\quad(k\geq1),\qquad
- \delta z_k=\sum_{\ell=0}^{k}H_\ell\delta u_{k-\ell}
+ H_0=0,\qquad H_\ell=C A_d^{\ell-1}B_d\quad(\ell\ge1),\qquad
+ \delta z_k=\sum_{\ell=0}^k H_\ell\,\delta u_{k-\ell}.
  \label{eq:p4-markov}
 \end{equation}
-for zero initial deviation. Each $H_k$ is a $2\times2$ matrix with output
-rows and input columns. The strictly proper fitted models have $H_0=0$.
-For a unit input step, $S_k=\sum_{\ell=0}^kH_\ell$, so
-$H_k=S_k-S_{k-1}$ for $k\geq1$. Direct differencing of noisy measured
-steps would amplify noise; here the coefficients are computed from the
-fitted state-space model.
+The strictly proper channels have no instantaneous response.
+Figure~\ref{fig:p4-markov} shows that both direct coefficients peak at the
+first sample after the impulse. The cross coefficients peak later as water
+passes through the upper tank.
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem04/impulse.pdf}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.88\linewidth]{tex/chapters/results/problem04/impulse.pdf}
 \caption{The first \ExpValue{problem_5.n_markov} discrete impulse coefficients of each identified channel.}\label{fig:p4-markov}
 \end{figure}
