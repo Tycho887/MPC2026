@@ -3,7 +3,7 @@
 \section{Linear State Space Models}
 \label{sec:6_1}
 
-% TODO markers: operating point, T_s, sigma values, Problem 4 noise terms.
+
 
 A linear state space model in discrete time has the form
 
@@ -24,7 +24,21 @@ with
 
 Here $u_k = [F_1 \; F_2]^T$ are the manipulated variables, $y_k = [h_1 \; h_2]_k^T$ are the measured variables and $z_k = [h_1 \; h_2]_k^T$ are the controlled variables, while the unmeasured flows $F_3$ and $F_4$ (the disturbances) are represented through the process noise $w_k$.\\
 
-In this section, the identified transfer function model from Problem 4 and the continuous-time linearized models from Problem 5 are converted to discrete-time linear models. All the linear models are expressed in deviation variables around the operating point presented in Section \ref{sec:5_1}. Zero-order hold is assumed for the pump flows, meaning that they are piecewise constant over each sampling interval, $u(t)=u_k$ for $t_k\le t<t_{k+1}=t_k+T_s$. The same holds for the disturbances $d(t)=d_k$ in the deterministic and the ZOH models, whereas the disturbances of the SDE model act continuously.
+In this section, the identified transfer function model from Problem 4 and the continuous-time linearized models from Problem 5 are converted to discrete-time linear models. All the linear models are expressed in deviation variables around the operating point presented in Section \ref{sec:5_1}. Zero-order hold is assumed for the pump flows, meaning that they are piecewise constant over each sampling interval, $u(t)=u_k$ for $t_k\le t<t_{k+1}=t_k+T_s$. The same holds for the disturbances $d(t)=d_k$ in the deterministic and the ZOH models, whereas the disturbances of the SDE model act continuously. For the simulations, the nominal pump flows and unmeasured inflows are
+\begin{equation}
+    u_s = \begin{bmatrix}300\\300\end{bmatrix}
+    \ \mathrm{cm^3/s}, \qquad
+    d_s = \begin{bmatrix}20\\20\end{bmatrix}
+    \ \mathrm{cm^3/s}.
+\end{equation}
+
+
+Both the identified model from Problem 4 and the linearized
+models from Problem 5 use a sampling time of
+$T_s = 10\,\mathrm{s}$.
+
+
+
 
 \subsection{Problem 4 models}
 
@@ -128,7 +142,24 @@ Applying the zero-order-hold formula to $(A_c,B_c)$ gives
 
 where $C_z=C$, because the measured and the controlled variables are both $h_1$ and $h_2$.
 
-% TODO: noise and disturbance terms for the Problem 4 model (G, R_ww, R_vv),
+
+For the identified Problem 4 model, the unmeasured inflows
+$F_3$ and $F_4$ are introduced using the disturbance matrix
+$E_B$, derived from the identified cross transfer functions.
+The ZOH disturbance model is
+
+\begin{align}
+    x_{k+1} &= Ax_k + Bu_k + E_Bw_k,\\
+    y_k &= Cx_k + v_k,
+\end{align}
+
+with $G=E_B$ and
+$R_{ww}=\operatorname{diag}(\sigma_{F_3}^2,\sigma_{F_4}^2)$.
+For the SDE model, $G=I$ and $R_{ww}=\bar Q_B$, where
+$\bar Q_B$ is obtained by discretizing the continuous-time
+diffusion covariance using the Van Loan method.
+For both models, $R_{vv}=\sigma_v^2I_2$ and $R_{wv}=0$.
+
 
 \subsection{Problem 5 models}
 \label{sec:ss61-p5}
@@ -285,6 +316,26 @@ with the initial state $x_0\sim N(\bar x_0,P_0)$ and the noise sequences $w_k\si
   \label{tab:6_2}
 \end{table}
 
+
+The simulations use $N=500$ sampling intervals.
+The standard deviations for the ZOH inflow disturbances and
+measurement noise are
+
+\begin{equation}
+    \sigma_{F_3}=\sigma_{F_4}=5\ \mathrm{cm^3/s},
+    \qquad \sigma_v=0.5\ \mathrm{cm}.
+\end{equation}
+
+For the Problem 5 SDE model, the discrete process covariance
+$\bar Q$ is taken from Problem 5. For the Problem 4 SDE model,
+the diffusion intensities are chosen as $s_3=s_4=5$.
+
+The initial estimation covariances are $P_0=400^2I_4$
+for Problem 5 and $P_0=I_6$ for Problem 4.
+For the augmented filters, $P_{0,s}=10^2I_2$ and
+$Q_s=I_2$. The initial state estimates are zero.
+
+
 \subsection{Disturbance models}
 
 For the Problem 5 models, the disturbance models follow from the physics: the unknown flows $F_3$ and $F_4$ enter tank 3 and tank 4, respectively, either as a random value held constant over the sample (ZOH) or as a Wiener process directly in the mass balances (SDE). For the Problem 4 model, only the pump flows were varied in the step responses, so the identified model has no disturbance path and the disturbance entry is an assumption. The flow $F_3$ enters tank 3 with gain 1, whereas $F_2$ enters tank 3 with gain $1-\gamma_2$, so the transfer function from $F_3$ to $h_1$ is $G_{12}(s)/(1-\gamma_2)$. The same logic gives $G_{21}(s)/(1-\gamma_1)$ from $F_4$ to $h_2$. In the realization of Section \ref{sec:6_1} this means
@@ -359,6 +410,7 @@ If the prediction covariance converges, $P_{k+1|k}=P_{k|k-1}=P$ for large $k$, t
 
 \begin{equation}
   P=APA'+GQG'-(APC'+GS)\big(CPC'+R\big)^{-1}(APC'+GS)' ,
+  \label{eq:DiscRicc}
 \end{equation}
 
 which for $S=0$ is
@@ -384,62 +436,197 @@ with $K_{px}=AK_{fx}$ for $S=0$. Since the covariances do not depend on the meas
 
 \subsection{Kalman filters with step changes}
 
-The Kalman filters should now be implemented in the same way as the previous section, however the steady set offset will be removed and the stochastic variables will now contain step changes. This means that as the disturbance models in Section \ref{sec:6_2} are white noise with zero mean, if the flows then change with a constant step $\delta$ instead, entering the model through $E$, the filter will not know about it. The steady state offset therefore needs to be removed to make the disturbance model detectable. To do this, the models are augmented with integrating disturbance states defined by a random walk
+The disturbance models in Section~\ref{sec:6_2} assume that $F_3$ and $F_4$ vary as white noise with zero mean. If the flows instead change by a constant step $\delta$, the step enters the mass balances through $E$ as a persistent input that the model has no state for. The filter can then only explain the step by shifting the estimated masses, which gives a steady-state offset in the estimates. To remove this offset, the model is augmented with integrating disturbance states $s_k$, modeled as a random walk,
 
 \begin{align}
-    s_{k+1} = s_k + \eta_k, \quad \eta_k \sim N_{iid}(0,Q_s), \quad Q_s = \sigma^2_sI
+  s_{k+1} = s_k + \eta_k, \qquad \eta_k \sim N_{iid}(0,Q_s), \qquad Q_s = \sigma_s^2 I .
 \end{align}
 
-The disturbance acts on the states through $B_s$ and on the measurement through $C_s$. Here $B_s = E$ and $C_s = 0$ is used to include $s$ as a persistent part of the flows $F_3$ and $F_4$. Defining
+The disturbance states act on the states through $B_s$ and on the measurements through $C_s$. Here $B_s = E$ and $C_s = 0$, so $s_k$ is the persistent part of the flows $F_3$ and $F_4$. With the augmented state and noise
 
 \begin{align}
-    x = \begin{bmatrix}
-        x \\
-        s
-    \end{bmatrix}, \quad w = \begin{bmatrix}
-        w \\
-        \eta
-    \end{bmatrix}
+  \tilde x_k = \begin{bmatrix} x_k \\ s_k \end{bmatrix}, \qquad
+  \tilde w_k = \begin{bmatrix} w_k \\ \eta_k \end{bmatrix},
 \end{align}
 
-the augmented model can be expressed as
+the augmented model is
 
 \begin{align}
-    x_{k+1} = Ax_k + Bu_k + Gw_k, \quad y_k = Cx_k + v_k
+  \tilde x_{k+1} = \tilde A\tilde x_k + \tilde B u_k + \tilde G\tilde w_k, \qquad
+  y_k = \tilde C\tilde x_k + v_k,
 \end{align}
 
 where
 
 \begin{align}
-    A = \begin{bmatrix}
-        A & B_s \\
-        0 & I
-    \end{bmatrix}, \quad B = \begin{bmatrix}
-        B \\ 0
-    \end{bmatrix}, \quad G = \begin{bmatrix}
-        G & 0 \\
-        0 & I
-    \end{bmatrix}, \quad C = \begin{bmatrix}
-        C & C_s
-    \end{bmatrix}
+  \tilde A = \begin{bmatrix} A & B_s \\ 0 & I \end{bmatrix}, \quad
+  \tilde B = \begin{bmatrix} B \\ 0 \end{bmatrix}, \quad
+  \tilde G = \begin{bmatrix} G & 0 \\ 0 & I \end{bmatrix}, \quad
+  \tilde C = \begin{bmatrix} C & C_s \end{bmatrix},
 \end{align}
 
-Additionally, $S = 0$ and the covariance of $w_k$ is
+and
 
 \begin{align}
-    Q = \begin{bmatrix}
-        Q & 0 \\
-        0 & Q_s
-    \end{bmatrix}
+  \tilde Q = \begin{bmatrix} Q & 0 \\ 0 & Q_s \end{bmatrix}, \qquad S = 0 .
 \end{align}
 
-To achieve offset free estimation, it is assumed that ($C$,$A$) is detectable and that it is possible to stabilize ($A$,$B$). It is also required that he augmented model is detectable, meaning that
+The filter is initialized with $\hat{\tilde x}_{0|-1} = 0$ and $\tilde P_{0|-1} = \mathrm{diag}(P_0, P_{0,s})$. The static and dynamic filters from Section~\ref{sec:6_2} are then applied to the augmented model without any changes. For offset-free estimation, $(C,A)$ must be detectable, the number of disturbance states must not exceed the number of measurements, $n_s \le n_y$, and
 
 \begin{align}
-    \mathrm{rank}\begin{bmatrix}
-        \lambda I - A & -B_s \\
-        C & C_s
-    \end{bmatrix} = n + n_s, \quad \forall \lambda =  \mathrm{eig} \left( \begin{bmatrix}
-        A & B_2
-    \end{bmatrix} \right)
+  \mathrm{rank}\begin{bmatrix} I - A & -B_s \\ C & C_s \end{bmatrix} = n + n_s .
 \end{align}
+
+
+For the Problem 5 models, $n=4$, while the identified Problem 4 model has $n=6$. In both cases, $n_s=n_y=2$. The disturbance-entry matrix is $B_s=E$ for Problem 5 and $B_s=E_B$ for Problem 4, with $C_s=0$. The rank condition above can be evaluated for each model to assess whether offset-free disturbance estimation is possible.
+
+
+
+\section{Simulations Without Step Changes}
+\label{sec:6_3}
+
+The dynamic and static Kalman filters were evaluated using the four model cases in Table \ref{tab:6_2}. Each case was simulated for $N = 500$ samples with steps of $30 \; \mathrm{cm}^3/\mathrm{s}$ in $F_1$ in the interval $150-400$ s and in $F_2$ in the interval $450-700$ s. In addition to zero mean stochastic disturbances and measurement noise. For each case, the dynamic and static filters where applied using the same simulated measurements. The true Problem 5 system is initialized at $X0 = [ \; 400 \quad -350 \quad 200 \quad 250 \;]^T$, while the true Problem 4 system is initialized at zero. In all cases the filters are initialized using the estimate $\hat{x}_0 = 0$, meaning that the Problem 5 filters start with an initial estimation error, while the Problem 4 filters do not. The estimation errors were evaluated for the two measured tank levels using the root mean squared error (RMSE),
+
+\begin{align}
+    \mathrm{RMSE}_i = \sqrt{\frac{1}{N+1} \sum_{k=0}^{N} \left(\hat h_{i,k}-h_{i,k}\right)^2}.
+\end{align}
+
+The resulting RMSE values are given in Table \ref{tab:6_rmse}.
+
+\begin{table}[H]
+    \centering
+    \caption{Level estimation RMSE for dynamic and static Kalman filters without disturbance steps.}
+    \label{tab:6_rmse}
+    \begin{tabular}{lcccc}
+        \hline
+        & \multicolumn{2}{c}{Dynamic}
+        & \multicolumn{2}{c}{Static} \\
+        Model & $h_1$ [cm] & $h_2$ [cm] & $h_1$ [cm] & $h_2$ [cm] \\
+        \hline
+        Problem 5, ZOH & 0.17019 & 0.14636 & 0.18999 & 0.16482 \\
+        Problem 5, SDE & 0.02173 & 0.02591 & 0.12960 & 0.13741 \\
+        Problem 4, ZOH & 0.17735 & 0.17077 & 0.17838 & 0.17104 \\
+        Problem 4, SDE & 0.06411 & 0.07877 & 0.06397 & 0.07890 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Here it can be observed that the SDE cases give the lowest RMSE for both filter types, with the Problem 5 SDE case giving the smallest RMSE for the dynamic filter and the Problem 4 SDE case giving the smallest RMSE for the static filter. The SDE simulations contain considerably less process noise than the ZOH simulations, which makes the states easier to estimate yielding a lower RMSE. \\
+
+Taking a closer look at how the two filters work for the different models, Figures \ref{fig:6_p5_zoh} and \ref{fig:6_p4_zoh} show the true levels and the filter estimates for the two ZOH cases. For both cases, the input step raises $h_1$ to around $3.5$ cm and $h_2$ to around $5$ cm during the second step. The filters follows these transients steps closely and at approximately $1000$ s the true levels transfer to only be driven by the stochastic disturbances where the filters are able to continue closely tracking the small fluctuations. This is expected, since the disturbances are zero-mean and each filter is designed with the same model and noise covariance as the system it is applied to.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/p6_2_p5_zoh.png}
+    \caption{True tank levels and dynamic and static Kalman filter estimates using the Problem 5 ZOH model without disturbance steps.}
+    \label{fig:6_p5_zoh}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/p6_2_p4_zoh.png}
+    \caption{True tank levels and dynamic and static Kalman filter estimates using the Problem 4 ZOH model without disturbance steps.}
+    \label{fig:6_p4_zoh}
+\end{figure}
+
+Comparing the two figures, the main difference is found at the beginning of each simulation. In Figure \ref{fig:6_p5_zoh} the true levels does not start at zero as it is initiated with a non-zero state and the estimates therefore deviates from the true levels, especially when observing the static filter. In contrast, Figure \ref{fig:6_p4_zoh} shows that both the simulation and filters start at zero, meaning the estimates coincide with the true levels already starting with the initial samples. The difference between occurring between the two figures can also be seen in Table \ref{tab:6_rmse}. For the Problem 4 models, the RMSE value are almost identical between the dynamic and static filter, while for the Problem 5 models the dynamic filter performs better than the Static. The dynamic filter uses an initial covariance of $P = 400^2 \cdot I$, meaning its first gains will be large and the initial error will be removed within a few samples. However, the static filter applies a static gain form the first sample and therefore corrects the initial error more slowly. After this transient, the covariance of the dynamic filter converges to the solution of the discrete algebraic Riccati equation defined in Equation \ref{eq:DiscRicc}, and the two filters become identical.
+
+
+
+
+
+\section{Simulations With Step Changes}
+\label{sec:6_4}
+
+
+Next step is to test how the filters are able to handle persistent unmeasured disturbances by introducing step changes into the unmeasured inflows. Therefore, the flow $F_3$ was increased by $15 \; \mathrm{cm}^3/\mathrm{s}$ at  $t = 300$ s, while $F_4$ was decreased by $10 \; \mathrm{cm}^3/\mathrm{s}$ at $t = 550$ s. The ordinary static Kalman filter was compared with the augmented dynamic and static Kalman filters, in which $F_3$ and $F_4$ are added to the state as random-walk disturbances. The prediction quality after the steps was then measured by the average one-step-ahead prediction error over the final 20\% of the simulation,
+
+
+\begin{align}
+    \bar e_i = \frac{1}{N_{\mathrm{tail}}} \sum_{k\in\mathcal{K}_{\mathrm{tail}}} \left(h_{i,k}-\hat h_{i,k|k-1}\right).
+\end{align}
+
+where $\mathcal{K}_{\mathrm{tail}}$ contains the $N_{\mathrm{tail}}$ samples with $t \in [4000,5000]$ s. The step responses have died out when this time window is reached, so $\bar e_i$ measures the remaining bias of each filter. A positive value reflects under prediction while a negative value reflects over prediction. The average prediction errors for all four models are listed in Table \ref{tab:6_bias}. 
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Average one step ahead level prediction errors after the disturbance steps.}
+    \label{tab:6_bias}
+    \begin{tabular}{llccc}
+        \hline
+        Model & Level
+        & \shortstack{Ordinary\\static}
+        & \shortstack{Augmented\\dynamic}
+        & \shortstack{Augmented\\static} \\
+        \hline
+        Problem 5, ZOH & $h_1$ [cm] & 1.53720 & 0.07769 & 0.07769 \\
+                       & $h_2$ [cm] & -0.94969 & 0.00992 & 0.00992 \\
+        Problem 5, SDE & $h_1$ [cm] & 2.94230 & 0.05342 & 0.05342 \\
+                       & $h_2$ [cm] & -2.36190 & 0.01007 & 0.01007 \\
+        Problem 4, ZOH & $h_1$ [cm] & 1.50620 & 0.04199 & 0.04199 \\
+                       & $h_2$ [cm] & -0.92592 & 0.06560 & 0.06560 \\
+        Problem 4, SDE & $h_1$ [cm] & 2.40190 & 0.04063 & 0.04063 \\
+                       & $h_2$ [cm] & -1.84850 & 0.05997 & 0.05997 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+For every model, the ordinary static filter under-predicts $h_1$ by around $1.5-2.9$ cm and over-predicts $h_2$ by around $0.9-2.4$ cm. In the four-tank system, tank 3 drains into tank 1, so the increase in $F_3$ raises $h_1$. Tank 4 drains into tank 2, so the decrease in $F_4$ lowers $h_2$. The signs of the errors therefore agree with what is expected. The bias arises because the ordinary filter assumes that $F_3$ and $F_4$ stay at their nominal values, so its model keeps pulling the predictions back towards the steady state from before the steps.\\
+
+The bias is larger for the SDE-based models than for the ZOH-based models. The SDE discretization gives a smaller process noise covariance, and hence a smaller Kalman gain. The filter therefore relies more on the incorrect model and less on the measurements, which increases the offset. Moving on to the augmented filters, the remaining errors are below $0.008$ cm for all models which is significantly smaller than for the ordinary filter. The dynamic and static filters give almost identical values for each level and for each model. This is a result of the time-varying gain of the dynamic filter converging to a static gain before the final $20\%$ of the simulation.\\
+
+The one-step-ahead predictions for the Problem 5 ZOH model are shown in Figure \ref{fig:6_step_predictions} and used as the example since the other three models behave in the same way.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/p6_3_predictions.png}
+    \caption{One-step-ahead level predictions from the ordinary static and augmented Kalman filters for the Problem 5 ZOH model with disturbance steps.}
+    \label{fig:6_step_predictions}
+\end{figure}
+
+In the figure it can be seen that after a short initial transient, all three filters closely follow the true levels until the disturbance steps. After the $F_3$ step at $t = 300$ s, the ordinary static prediction of $h_1$ cannot follow the true level. From around $t = 1000$ s it stays approximately $1.5$ cm below the true level for the rest of the simulation. Similarly, after the $F_4$ step at $t = 550$ s, the ordinary static prediction of $h_2$ follows the drop with a small delay, but from around $t = 1000$ s it settles approximately $1$ cm above the true level. The augmented filters also lag behind the true levels right after the steps, which is most visible at the $h_1$ peak around $t = 420$ s. Once the disturbance estimates have adapted, they follow the true levels with no visible offset. The augmented dynamic and static predictions lie on top of each other. Finally, Figure \ref{fig:6_disturbance_estimates} shows the inflow deviations estimated by the augmented filters together with the imposed steps.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/p6_3_disturbances.png}
+    \caption{Imposed disturbance steps and estimated inflow deviations from the augmented dynamic and static Kalman filters for the Problem 5 ZOH model.}
+    \label{fig:6_disturbance_estimates}
+\end{figure}
+
+
+
+It is observed that both estimates converge to the true value of $+15 \; \mathrm{cm}^3/\mathrm{s}$ for $F_3$ and $-10 \; \mathrm{cm}^3/\mathrm{s}$ for $F_4$ within a few hundred seconds after each step which explains why the augmented filters are offset free. Seen that the disturbance states have no fixed nominal value, the filter can move them until the predicted and measured levels agree, and the disturbance is then included in the predictions. However, this yield noisy estimates that oscillate around the true values. The random-walk covariance lets the disturbance states follow the process and measurement noise as well as the actual steps. A smaller disturbance covariance would give smoother estimates but slower tracking of the steps. The dynamic and static estimates are identical apart from a short transient at the start of the simulation, where the dynamic filter's gain has not yet converged.
+
+
+\section{Evaluation on the Nonlinear Model}
+\label{sec:6_5}
+
+In the previous sections, the Kalman filters were tested on data from the same linear models they were designed from. To check how they perform when the model does not exactly match the plant, the dynamic and static Kalman filters designed from the Problem 5 ZOH model were applied to the nonlinear four-tank system. The nonlinear model was simulated with \texttt{ode45}, and the state estimates were computed with the linear Kalman filters, using the measured levels in deviation variables. The level estimation RMSE was calculated using the same procedure as in Section \ref{sec:6_3}. The resulting RMSE values for the Dynamic and Static filter is presented in Table \ref{tab:6_nonlinear}.
+
+\begin{table}[H]
+    \centering
+    \caption{Level estimation RMSE for the linear Kalman filters applied to the nonlinear four-tank system.}
+    \label{tab:6_nonlinear}
+    \begin{tabular}{lcc}
+        \hline
+        Level & Dynamic RMSE [cm] & Static RMSE [cm] \\
+        \hline
+        $h_1$ & 0.17065 & 0.19044 \\
+        $h_2$ & 0.14527 & 0.16386 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Observing the RMSE for both filters, it is seen that it for both filters is below $0.2$ cm, which is fairly small compared to the level changes of up to $5$ cm in the simulation. This means that even though the filters are based on linearized models, they give accurate estimates of the nonlinear four-tank model. The RMSE of the Dynamic filter is around $10\%$ lower than the static filter for both $h_1$ and $h_2$. This difference is a consequence of the start of the simulation where the dynamic filter is initiated with a large error covariance, giving it a large initial gain which then quickly corrects the initial estimate of the measurements. However, the static filter uses a smaller stationary gain from the first sample which uses longer to correct the initial error. The true levels and estimates form both filters is the shown together in Figure \ref{fig:6_nonlinear}.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/p6_4_nonlinear.png}
+    \caption{True nonlinear tank levels and estimates obtained using the dynamic and static Kalman filters designed from the Problem 5 ZOH model.}
+    \label{fig:6_nonlinear}
+\end{figure}
+
+It is confirmed in the figure, how the two filters are initiated differently. At $t = 0$ the true deviations are approximately $1$ cm for $h_1$ and $-1$ cm for $h_2$. The dynamic predictions reaches these values almost momentarily, while the static filter start at zero before catching up with the true levels. During the first step in $h_1$ and the second step in $h_2$, both filters are able to follow the true levels closely, and only at the highest peak does the filters slightly under predict. In the remaining part of the simulation, the estimates follow the slow variations of the true levels with no visible offset. Some of the larger fluctuations in $h_1$, for example around $t \approx 3400$ s and $t \approx 4800$ s, are slightly smoothed. This is expected, since the filter weighs the noisy measurements against the model prediction. The dynamic and static estimates are almost identical after the transient before the two steps.
