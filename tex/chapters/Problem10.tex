@@ -14,42 +14,57 @@
 \chapter{MPC with Soft Output Constraints}
 \label{chap:problem10}
 
-A hard level band can conflict with the pump limits. Starting at equilibrium,
-even both pumps at their upper bound give first-sample rises of only
-$(0.40,0.46)$~cm for the ordinary analytical model. Requiring both levels to
-rise by $1$~cm in that sample would make the QP infeasible.
+\section{Level bounds and slack penalties}
 
-Let $S,T\ge0$ collect the lower and upper slacks, one pair per predicted
-level. The pump bounds of Table~\ref{tab:p9-bounds} still
-apply. With $Z=b_k+\Gamma U$ from \eqref{eq:p8-prediction}, the new terms are
-\begin{equation}
- z_{\min}-S\le Z\le z_{\max}+T,\qquad
- J_{\mathrm{soft}}=J(U)+\alpha\,\mathbf1^\top(S+T)
-                 +\tfrac12\beta^2(\|S\|_2^2+\|T\|_2^2),
- \label{eq:p10-soft}
-\end{equation}
-where the bounds repeat at each prediction step. The linear penalty charges
-even small violations, and the quadratic term raises the marginal cost of
-larger ones. A Huber penalty would instead give a linear tail.
-\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9} QP
-with these slack variables and two sets of inequality rows.
+A pump command changes a tank level only as water enters or leaves the tank.
+If the entire set of levels reachable at a prediction step lies outside a
+required band, imposing both that band and the hard pump bounds in
+\eqref{eq:p9-bounds} makes the problem infeasible. Allow a lower slack
+$s_j\ge0$ and an upper slack $t_j\ge0$ for the two levels at each step $j$.
+With $z_j$ denoting block $j$ of the prediction in \eqref{eq:p8-prediction},
+the regulator minimizes
+\begin{align}
+ J_{\mathrm{soft}}
+ &=J(U)+\sum_{j=1}^N\left[
+   \alpha^\top(s_j+t_j)+\tfrac12\|W_s s_j\|_2^2+\tfrac12\|W_s t_j\|_2^2
+   \right], \label{eq:p10-soft}\\
+ z_{\min}-s_j &\le z_j\le z_{\max}+t_j,\qquad j=1,\ldots,N, \nonumber
+\end{align}
+subject also to the pump bounds. The per-tank weights $\alpha$ set the
+linear cost per centimetre of violation. The diagonal factor $W_s$ sets
+how quickly the marginal cost increases with the size of the violation.
+Both sides of the band use the same weights.
 
-\begin{table}[htbp]\centering
-\caption{Output settings for both lower tanks. The band is fixed relative to equilibrium.}
+\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9}
+quadratic program with the nonnegative slacks and the two level
+inequalities. The regulator updates the level bounds using $b_k$ and calls
+the same online solver for the pump plan and slacks.
+
+\clearpage
+\section{Single-horizon prediction}
+
+Use the model estimates, preview and weights of Table~\ref{tab:p8-design}
+and the pump bounds of Table~\ref{tab:p9-bounds}. The level band in
+Table~\ref{tab:p10-band} is fixed relative to equilibrium throughout the horizon.
+
+\begin{table}[H]\centering
+\caption{Soft level bounds and slack weights, in lower-tank order.}
 \label{tab:p10-band}
 \begin{tabular}{@{}ll@{}}\toprule
-Level deviation band & $+1$ to $+3$~cm \\
-Slack weights on each side & $\alpha=1$, $\beta=10$ \\ \bottomrule
+Quantity & Value \\ \midrule
+Lower and upper level deviations (cm) &
+$(\ExpValue{problem_10.z_soft_min})$, $(\ExpValue{problem_10.z_soft_max})$ \\
+Linear penalty weights $\alpha$ & $(\ExpValue{problem_10.slack_l1})$ \\
+Quadratic penalty factor, diagonal of $W_s$ & $(\ExpValue{problem_10.slack_l2})$ \\ \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]\centering
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem10/soft_constrained_mpc.pdf}
-\caption{Prediction with the soft level band (shaded) and hard pump limits.}
+\caption{Predicted levels and reference with the soft band shaded (left),
+and planned pump flows with their hard bounds (right). All quantities are
+deviations from equilibrium.}
 \label{fig:p10-prediction}
 \end{figure}
 
-All four designs use lower slack for the first three predictions.
-The tank~1 reference then lies $0.64$~cm above the band. At 100~s the
-ordinary analytical design predicts $3.33$~cm for tank~1, using $0.33$~cm
-of upper slack. With pump bounds alone it predicted $3.75$~cm.
+\section{Discussion}

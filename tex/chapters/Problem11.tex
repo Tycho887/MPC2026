@@ -12,44 +12,47 @@
 \chapter{Closed-Loop MPC Simulations}
 \label{chap:problem11}
 
-\section{Tracking and disturbance rejection}
+\section{Step tracking and disturbance rejection}
 
-Each controller now applies the first pump command, measures the two lower
-levels and solves again every $\ExpValue{problem_2.Ts}$~s. The Python controller
-receives the noisy measurements and advances its observer with the flow actually applied after the physical $0$--$1000$~cm$^3$/s actuator limits.
-MATLAB advances either the nonlinear plant of \eqref{eq:p2-sde} or its
-linearization about the same equilibrium. Both plants use the diffusion and
-sensor noise of Chapter~\ref{chap:problem2}. Within each seed all runs share
-the Brownian increments and sensor errors, so differences between controllers
-can be compared on the same disturbance realization.
+Run each controller from Chapters~\ref{chap:problem8}--\ref{chap:problem10}
+on the nonlinear four-tank plant of Chapter~\ref{chap:problem2},
+equation~\eqref{eq:p2-sde}, and on its linearization at the same equilibrium
+from Section~\ref{sec:5_1}. Both plants start at the nominal masses and use
+the diffusion and sampled sensors of Chapter~\ref{chap:problem2}. For a
+given seed all controllers and both plants share the Brownian increments
+and sensor errors.
 
-\begin{table}[htbp]\centering
-\caption{Step-tracking experiment. Both plants and all observers start at equilibrium.}
+At each sample the controller corrects its state estimate with the noisy
+levels, optimizes the pump plan, and sends its first command to the plant.
+The observer predicts the next state using the pump flows actually applied
+after the physical actuator limits. The step-tracking experiment supplies
+the current setpoint at every prediction step. It uses both prediction
+models and both observer designs from Chapter~\ref{chap:problem8}.
+
+\begin{table}[H]\centering
+\caption{Closed-loop settings. The period and amplitudes apply to the sinusoidal experiment.}
 \label{tab:p11-design}
 \begin{tabular}{@{}ll@{}}\toprule
 Quantity & Setting \\ \midrule
-Duration and SDE integration step & \ExpValue{problem_2.t_end}~s and \ExpValue{problem_2.dt_sde}~s \\
-Level references $(h_1,h_2)$ at 200 and 600~s & $(32.10,44.35)$ and $(34.01,49.64)$~cm \\
-Persistent inflow changes & $F_3:+15$ at 300~s, $F_4:-10$ at 550~s (cm$^3$/s) \\
-Reference supplied to MPC & Current setpoint held over the horizon \\
-Runs per seed & 3 controllers $\times$ 4 observer designs $\times$ 2 plants \\ \bottomrule
+Simulation duration, sample and integration steps & Table~\ref{tab:p2-settings} \\
+Level references & Equilibrium targets from Chapter~\ref{chap:problem3} \\
+Persistent inflow steps $F_3,F_4$ & Times and increments in Table~\ref{tab:p6-settings} \\
+Physical pump limits (cm$^3$/s), lower / upper &
+$(\ExpValue{fourtank_constants.u_min})$ / $(\ExpValue{fourtank_constants.u_max})$ \\
+Step-tracking realizations, base seed & \ExpValue{problem_11.n_seeds}, \ExpValue{problem_11.base_seed} \\
+Sinusoidal period $P$ (s) & \ExpValue{problem_11.oscillation_period} \\
+Amplitude $a_j$ by cycle (cm) & \ExpValue{problem_11.oscillation_amplitudes} \\ \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:p11-error} compares whole-run tracking errors using the true
-levels. On the nonlinear plant, estimating the inflow bias reduces the
-unconstrained analytical controller's error from $89.2$ to $34.9$~cm$\sqrt{\mathrm{s}}$.
-The pump limits reduce its ability to reject the inflow steps. With those
-limits, the mean final tank~2 shortfall is $1.72$~cm, averaged over the last
-10\% of each run. Adding the soft band raises this to $3.15$~cm because the
-final tank~2 reference lies $8.19$~cm above equilibrium. Switching from the
-analytical to the identified predictor changes the augmented controllers'
-mean errors by less than $0.6$~cm$\sqrt{\mathrm{s}}$ on either plant.
+Table~\ref{tab:p11-error} uses the difference between each setpoint $r_k$
+and the true lower-tank levels $z_k$. Compute the error norm over each
+complete run, then average the norms over the paired realizations.
 
-\begin{table}[htbp]\centering
+\begin{table}[H]\centering
 \caption{Mean $\bigl(T_s\sum_k\|r_k-z_k\|_2^2\bigr)^{1/2}$ in
 cm$\sqrt{\mathrm{s}}$ over \ExpValue{problem_11.n_seeds} paired seeds.
-Each entry gives linear / nonlinear SDE plant performance.}
+Each pair gives the linear / nonlinear plant mean.}
 \label{tab:p11-error}
 \begin{tabular}{@{}lrrr@{}}\toprule
 Prediction model and filter & Unconstrained & Pump bounds & Pump and soft level bounds \\ \midrule
@@ -60,41 +63,40 @@ Identified, augmented & 34.8 / 34.9 & 64.3 / 64.7 & 86.4 / 87.6 \\ \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Response away from equilibrium}
+\clearpage
+\section{Sinusoidal tracking and reference preview}
 
-To test the range of the linear approximation, both tank references follow
-$a\sin(2\pi t/400)$~cm relative to equilibrium. The amplitude $a$ increases
-from $0.5$ to $3$ to $8$~cm on successive cycles. This comparison uses the
-analytical augmented observer, nominal mean inflows and one paired noise
-realization (seed 292609778).
+To compare the two simulation plants over a range of levels, prescribe the
+same reference deviation $a_j\sin(2\pi t/P)$ for both tanks during cycle
+$j$. Table~\ref{tab:p11-design} gives the period $P$ and successive
+amplitudes $a_j$. Run each controller with the analytical bias-augmented
+observer, nominal mean inflows and the first paired noise realization.
+Figure~\ref{fig:p11-oscillations} shows the level trajectories and their
+difference for this experiment.
 
-\begin{figure}[htbp]\centering
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem11/oscillations.pdf}
-\caption{Tank~1 response on the nonlinear plant (top) and the largest absolute
-difference between the two plants' lower-tank levels at each sample (bottom).
-Vertical lines mark the amplitude changes.}
+\caption{Tank~1 reference and simulated level on the nonlinear plant (top).
+For each controller the lower panel shows the largest absolute level
+difference between plants across the two lower tanks at each sample.}
 \label{fig:p11-oscillations}
 \end{figure}
 
-For unconstrained MPC the maximum difference between plant responses grows
-from $0.002$ to $0.033$ to $0.215$~cm (Figure~\ref{fig:p11-oscillations}).
-This growth is consistent with the local approximation of the square-root
-outflows in \eqref{eq:p2-torricelli}. Even on the largest cycle the two
-responses differ by much less than the $8$~cm reference amplitude.
-The larger tracking errors of the bounded controllers occur on
-the negative half-cycles, when neither pump can run below its nominal flow.
+The movie uses the step references and inflow changes of
+Table~\ref{tab:p11-design}. The soft-constrained controller runs on the
+nonlinear plant with the analytical bias-augmented observer. For this run,
+each optimization receives the future setpoints over the horizon.
+Figure~\ref{fig:p11-movie} shows two samples from the recording.
 
-\begin{figure}[htbp]\centering
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem11/horizon-frames.pdf}
-\caption{Tank~1 at two samples of the soft-constrained nonlinear run with
-reference preview. Each vertical line separates the observed history from the
-100~s prediction. Shading indicates two predicted standard deviations.}
+\caption{Tank~1 history and prediction before and after the first reference
+change. The vertical line marks the current sample and the shading spans
+two predicted standard deviations on either side of the predicted level.}
 \label{fig:p11-movie}
 \end{figure}
 
-Figure~\ref{fig:p11-movie} shows why preview matters. At 190~s the controller
-already sees the step at 200~s and commands $340.4$~cm$^3$/s on pump~1.
-At 225~s a new level measurement anchors the next prediction.
-The full recording shows both levels, planned pump moves and estimated inflows.
 \textattachfile[mimetype=video/mp4,description={Closed-loop MPC with reference preview},color=0 0 0]{tex/chapters/results/problem11/mpc-preview.mp4}{\underline{Attached movie (MP4)}}\quad
 \href{https://github.com/Tycho887/MPC2026/blob/cleanup/tex/chapters/results/problem11/mpc-preview.mp4}{Repository copy}.
+
+\section{Discussion}

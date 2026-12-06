@@ -38,90 +38,91 @@
 \chapter{Unconstrained Model Predictive Control}
 \label{chap:problem8}
 
-\section{Prediction and design}
+Linear model predictive control (MPC) uses the two measured tank levels to
+choose the next pump flows. At each sample, the Kalman filter updates the
+state estimate. The regulator predicts the levels over a finite horizon
+and chooses the pump sequence that minimizes a tracking cost. It applies
+the first command. At the next sample a new measurement starts the
+calculation again.
 
-The controller predicts the two lower-tank levels using either the analytical
-model of Problem~5 or the identified model of Chapter~\ref{chap:problem4}.
-Each uses the ordinary or the bias-augmented stationary Kalman filter of
-Problem~6. We use the deviation coordinates of \eqref{eq:ss-state}--\eqref{eq:ss-out}
-throughout Chapters~\ref{chap:problem8}--\ref{chap:problem10}.
-In the augmented model the state estimate $\hat x_k$ includes the two inflow
-biases, whose conditional means remain constant over the horizon.
+\section{Prediction and control law}
 
-Stack the next $N$ predicted levels in $Z$ and the corresponding pump commands
-in $U$, starting with $z_{k+1|k}$ and $u_{k|k}$, respectively. Repeated
-substitution gives
+Use the discrete model in \eqref{eq:ss-state}--\eqref{eq:ss-out}, with
+states, pump flows, levels and references expressed as deviations from
+equilibrium. Stack the next $N$ pump moves in $U$, starting with $u_{k|k}$,
+and the $N$ predicted level vectors in $Z$, starting with $z_{k+1|k}$.
+Propagating the corrected state estimate $\hat x_k$ gives
 \begin{equation}
  Z=b_k+\Gamma U,\qquad b_k=\Phi\hat x_k,\qquad
- \Phi_j=C_zA^j,\qquad
- \Gamma_{ji}=\begin{cases}C_zA^{j-i}B,&i\le j,\\0,&i>j,\end{cases}
+ \Phi_j=CA_d^j,\qquad
+ \Gamma_{ji}=\begin{cases}CA_d^{j-i}B_d,&i\le j,\\0,&i>j,\end{cases}
  \quad 1\le i,j\le N .
  \label{eq:p8-prediction}
 \end{equation}
-The block rows of $\Phi$ form the shifted observability matrix. The diagonals
-of $\Gamma$ are the Markov parameters obtained by multiplying the reachability
-blocks $B,AB,\ldots$ by $C_z$.
+The shifted observability matrix $\Phi$ gives the response from the present
+state. Each column of $\Gamma$ gives the effect of one pump move on future
+levels through the Markov coefficients of \eqref{eq:p4-markov}.
 
-For a stacked reference $R$, the objective trades level error against pump
-deviation and changes from one pump command to the next. Write
-$\Delta U=\Lambda U-I_0u_{k-1}$, where $\Lambda$ takes first differences and
-$I_0$ inserts the previously applied command in the first block. With
-$Q_i=I_N\otimes(W_i^\top W_i)$ and $\|v\|_Q^2=v^\top Qv$, the criterion is
+Let $R$ stack the desired levels at the same prediction times as $Z$.
+Form the successive pump differences as $\Delta U=\Lambda U-I_0u_{k-1}$.
+Here $\Lambda$ is the block first-difference matrix and $I_0$ inserts the
+last applied command in the first block. With
+$Q_i=I_N\otimes(W_i^\top W_i)$ and $\|v\|_Q^2=v^\top Qv$, minimize
 \begin{equation}
- J(U)=\tfrac12\|b_k+\Gamma U-R\|_{Q_z}^2+
-       \tfrac12\|U\|_{Q_u}^2+\tfrac12\|\Delta U\|_{Q_{\Delta u}}^2 .
+ J(U)=\tfrac12\|Z-R\|_{Q_z}^2+
+       \tfrac12\|U\|_{Q_u}^2+
+       \tfrac12\|\Delta U\|_{Q_{\Delta u}}^2 .
  \label{eq:p8-objective}
 \end{equation}
-The three terms add to a single quadratic program (QP) of the form used in
-Chapter~\ref{chap:problem7}. Its stationarity condition is $HU^\star=-g_k$, with
+The three terms penalize tracking error, deviations from nominal pump
+flows and changes in pump flow. Substituting \eqref{eq:p8-prediction}
+gives the quadratic program of Chapter~\ref{chap:problem7}, with
 \begin{align}
  H &= \Gamma^\top Q_z\Gamma+Q_u+\Lambda^\top Q_{\Delta u}\Lambda, \nonumber\\
- g_k &= \Gamma^\top Q_z(b_k-R)-\Lambda^\top Q_{\Delta u}I_0 u_{k-1}.
+ g_k &= \Gamma^\top Q_z(b_k-R)-\Lambda^\top Q_{\Delta u} I_0u_{k-1}.
  \label{eq:p8-qp}
 \end{align}
-Here $Q_u\succ0$, so the minimizer is unique.
+Here $Q_u$ is positive definite, so the unconstrained plan is the unique
+solution of $HU^\star=-g_k$.
 
 \paragraph{Implementation.}
-The Python class \texttt{MPCController} combines a stationary Kalman filter
-with an \texttt{MPCRegulator}. At construction the filter solves the discrete
-Riccati equation once. The regulator builds \eqref{eq:p8-prediction}
-and passes the summed cost to \texttt{QuadraticProgram}. It scales each
-decision variable by $H_{ii}^{-1/2}$ and caches a Cholesky factor of the
-scaled Hessian. Thus the online map $g_k\mapsto -H^{-1}g_k$ requires only
-two triangular solves. Fixed, independent equalities admit the same reuse through a
-factorization of the equality-constrained KKT matrix. The regulator returns
-both $U^\star$ and $b_k+\Gamma U^\star$.
+The controller combines a stationary Kalman filter with an
+\texttt{MPCRegulator}. At design time the filter obtains its gain from
+the Riccati equation of Section~\ref{sec:6_2}. The regulator builds
+$\Phi$, $\Gamma$ and $H$, then scales the decision variables by the inverse
+square roots of the Hessian diagonal. It stores a Cholesky factor of the
+scaled Hessian. At each sample the regulator updates $g_k$ and uses two
+triangular solves to obtain the pump plan. It returns the plan, its first
+move and the predicted levels $b_k+\Gamma U^\star$.
 
 \section{Single-horizon prediction}
 
-\begin{table}[htbp]\centering
-\caption{Common settings for the predictions in Chapters~\ref{chap:problem8}--\ref{chap:problem10}.}
+Use the identified model of Chapter~\ref{chap:problem4} and the analytical
+model of Chapter~\ref{chap:problem5}, each with the ordinary and
+bias-augmented filters of Chapter~6. All four predictions start at the
+equilibrium levels and nominal pump flows. For the augmented designs,
+initialize the bias at the first inflow change in Table~\ref{tab:p6-settings}
+and hold its predicted mean constant. Each design solves once with preview
+of the first level-reference change from Chapter~\ref{chap:problem3}.
+
+\begin{table}[H]\centering
+\caption{Common prediction settings for Chapters~\ref{chap:problem8}--\ref{chap:problem10}.}
 \label{tab:p8-design}
 \begin{tabular}{@{}ll@{}}\toprule
-Quantity & Value \\ \midrule
-Sample interval and horizon & $T_s=\ExpValue{problem_2.Ts}$~s, $N=\ExpValue{problem_8.N}$ (100~s) \\
-Diagonals of $W_z$, $W_u$, $W_{\Delta u}$ & $(\ExpValue{problem_8.Wz})$, $(\ExpValue{problem_8.Wu})$, $(\ExpValue{problem_8.Wdu})$ \\
-Reference change at $j=\ExpValue{problem_8.preview_step_sample}$ & $(0,0)$ to $(3.64,2.89)$~cm \\
-Initial level and previous pump deviations & Zero in both channels \\
-Assumed inflow bias, augmented designs & $(15,0)$~cm$^3$/s \\ \bottomrule
+Quantity & Setting \\ \midrule
+Sampling interval $T_s$ & \ExpValue{problem_2.Ts}~s (Table~\ref{tab:p2-settings}) \\
+Prediction horizon & $N=\ExpValue{problem_8.N}$ samples, duration $NT_s$ \\
+Tracking, pump and move weights
+ & Diagonals $(\ExpValue{problem_8.Wz})$, $(\ExpValue{problem_8.Wu})$, $(\ExpValue{problem_8.Wdu})$ \\
+First reference change & Prediction sample $j=\ExpValue{problem_8.preview_step_sample}$ \\ \bottomrule
 \end{tabular}
 \end{table}
 
-The prediction starts 25~s before the first reference change of
-Chapter~\ref{chap:problem3}. Each design solves once with the full reference
-window. The assumed bias lets us compare how the same initial levels can lead
-to different pump plans.
-
-\begin{figure}[htbp]\centering
+\begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{tex/chapters/results/problem08/unconstrained_mpc.pdf}
-\caption{Predicted level deviations (left) and planned pump deviations (right).
-Time is measured from the start of the prediction.}
+\caption{Predicted lower-tank level deviations and reference (left), and planned
+pump-flow deviations (right). Time is measured from the start of the horizon.}
 \label{fig:p8-prediction}
 \end{figure}
 
-All four plans raise the pump flows before the step (Figure~\ref{fig:p8-prediction}).
-The ordinary analytical design reaches $(3.73,2.93)$~cm at 100~s and requests
-a peak pump~1 increase of $61.1$~cm$^3$/s. With the positive inflow bias,
-more water reaches tank~1 through tank~3, and the analytical design needs only
-$46.9$~cm$^3$/s at its peak. The corresponding peaks for the identified model
-are $63.4$ and $51.1$~cm$^3$/s.
+\section{Discussion}

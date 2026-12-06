@@ -91,6 +91,8 @@ problem_11:
   n_seeds: 32
   base_seed: 112026
   tolerance: 0.1            # settling band as a fraction of each reference step
+  oscillation_period: 400   # seconds per reference cycle
+  oscillation_amplitudes: [0.5, 3, 8]  # cm from equilibrium on successive cycles
   exp_1: {controller: 8, label: Unconstrained}
   exp_2: {controller: 9, label: Input-constrained}
   exp_3: {controller: 10, label: Soft-output-constrained}
