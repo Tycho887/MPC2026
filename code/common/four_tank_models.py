@@ -34,9 +34,9 @@ import numpy as np
 from scipy.linalg import expm
 
 try:
-    from common.MPC import NormalForm
+    from common.MPC import NormalForm, RegulatorSpec
 except ImportError:  # common/ itself on sys.path
-    from MPC import NormalForm
+    from MPC import NormalForm, RegulatorSpec
 
 # Physical parameters (fourTankParameters.m); units cm, g, s.
 OUTLET_AREA = 1.2272            # a_i [cm^2]
@@ -50,6 +50,14 @@ U0 = np.array([300.0, 300.0])   # pump flows [cm^3/s]
 D0 = np.array([20.0, 20.0])     # disturbance inflows F3, F4 [cm^3/s]
 
 TS_DEFAULT = 5.0                # sampling time [s]
+PUMP_LIMITS = np.array([[0.0, 1000.0], [0.0, 1000.0]])  # physical cm³/s
+
+
+def tracking_spec(*, input_constraints=None, soft_output_constraints=None):
+    """Four-tank horizon and square-root cost weights used in Problems 11–12."""
+    return RegulatorSpec(N=20, Wz=10.0 * np.eye(2), Wu=0.01 * np.eye(2),
+                         Wdu=np.eye(2), input_constraints=input_constraints,
+                         soft_output_constraints=soft_output_constraints)
 
 # Problem 4 identified channels G_ij(s) = K / prod_i(1 + T_i s), eq. (4.6),
 # keyed by (output, input) with outputs h1, h2 and inputs F1, F2.
@@ -119,11 +127,12 @@ def routing() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return Q, U, D
 
 
-def steady_state(u: np.ndarray = U0, d: np.ndarray = D0) -> OperatingPoint:
+def steady_state(u: np.ndarray = U0, d: np.ndarray = D0,
+                 outlet_areas=OUTLET_AREA) -> OperatingPoint:
     """Equilibrium for constant pump and disturbance flows (fourTankSteadyState.m)."""
     Q, U, D = routing()
     q = np.linalg.solve(Q, -(U @ u + D @ d))
-    h = (q / OUTLET_AREA) ** 2 / (2.0 * GRAVITY)
+    h = (q / outlet_areas) ** 2 / (2.0 * GRAVITY)
     m = RHO * TANK_AREA * h
     return OperatingPoint(u, d, q, h, m, 2.0 * TANK_AREA * h / q)
 

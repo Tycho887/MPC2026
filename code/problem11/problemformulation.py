@@ -56,12 +56,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 
 from common.MPC import (InputConstraints, LinearPlant, MPCController,
-                        RegulatorSpec, SoftOutputConstraint)
+                        SoftOutputConstraint)
 from common.closed_loop import (ClosedLoopResult, compute_metrics,
                                 run_closed_loop, run_monte_carlo)
-from common.four_tank_models import (SIGMA_F, SIGMA_Y, U0,
+from common.four_tank_models import (PUMP_LIMITS, SIGMA_F, SIGMA_Y, U0,
                                      NonlinearFourTankPlant, design_systems,
-                                     steady_state)
+                                     steady_state, tracking_spec)
 from common.plotting import plot_predictions
 
 TS = 5.0
@@ -74,13 +74,11 @@ U_MAX = 25.0 * np.ones(2)
 DEAD_ZONE = 2.0 * np.ones(2)      # soft output dead zone around the reference [cm]
 W_SLACK_L2 = 10.0 * np.eye(2)     # slack penalties (Problem 10)
 W_SLACK_L1 = 1.0 * np.eye(2)
-PUMP_LIMITS = np.array([[0.0, 1000.0], [0.0, 1000.0]])   # physical pump range [cm^3/s]
 N_SEEDS = 32                      # Monte Carlo runs per system x plant
 BASE_SEED = 11_2026
 TOL_REL = 0.10                    # hit/settle band half-width, fraction of the step
 
-spec = RegulatorSpec(
-    N=20, Wz=10.0 * np.eye(2), Wu=0.01 * np.eye(2), Wdu=np.eye(2),
+spec = tracking_spec(
     input_constraints=InputConstraints(u_min=U_MIN, u_max=U_MAX),
     soft_output_constraints=SoftOutputConstraint.deadzone(
         DEAD_ZONE, W_SLACK_L2, W_SLACK_L1),

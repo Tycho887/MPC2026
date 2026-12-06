@@ -5,16 +5,16 @@ problem08/problemformulation.py), with the Problem 9 input box constraints
 plus SOFT constraints on the predicted outputs: the levels should stay inside
 R_MIN <= dz <= R_MAX (deviation), but violations are allowed at a price - the
 QP carries slack vectors S, T >= 0 penalized by the L2/L1 weights
-W_s2/W_s1 = 1e3/1e2 (Lecture 7, Slides 20-23), so it is solved in the
+W_s2/W_s1 = 10/1 (Lecture 7, Slides 20-23), so it is solved in the
 inequality (DAQP) regime with extended variables.
 
 The h1 setpoint (+4 cm) lies OUTSIDE its soft band (cap +3 cm), so the
 optimizer trades tracking against slack cost and the predicted h1 settles
 just above the cap, paying a visible slack - heavier L1/L2 weights would
 make the soft constraint behave like a hard one. h2 (+2 cm) stays inside its
-band and tracks normally. The standard systems never reach the band: their
-inputs saturate first (Problem 9), so the soft constraint only shapes the
-offset-free predictions. Input bounds +/-25 cm^3/s as in Problem 9.
+band after startup. Both outputs start below the +1 cm floor. The standard
+systems saturate before reaching the +3 cm cap. Input deviations are
+constrained to [0, 25] cm^3/s.
 
 Run from code/:  .venv/bin/python problem10/problemformulation.py
 Writes results/soft_constrained_mpc.{png,pdf,npz}.
@@ -104,8 +104,11 @@ def check(systems, spec, states, inputs, blocks):
         label = system.label
         T = blocks[label]["T"].reshape(N, nf.nz)
         S = blocks[label]["S"].reshape(N, nf.nz)
-        assert T[:, 1].max() < 1e-6 and S.max() < 1e-6, \
-            f"{label} violates a soft bound that is never approached"
+        predicted = states[label][:, 1:].T
+        assert np.allclose(S, np.maximum(R_MIN - predicted, 0), atol=1e-6), \
+            f"{label} lower slack disagrees with the predicted level shortfall"
+        assert np.allclose(T, np.maximum(predicted - R_MAX, 0), atol=1e-6), \
+            f"{label} upper slack disagrees with the predicted level excess"
         if system.nx_base < system.model.nx:
             assert T[:, 0].max() > 0.05, \
                 f"{label} should pay visible slack: its h1 prediction exceeds the soft cap"

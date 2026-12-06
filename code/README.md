@@ -230,6 +230,41 @@ round-trip.
 .venv/bin/python problem11/animation.py
 ```
 
+## Python Problem 12
+
+From `code/`, run the experiments independently. The last command runs the
+same Part 4 scenario with the parameters estimated in Part 3.
+
+```sh
+uv sync --locked
+.venv/bin/python problem12/part2.py
+.venv/bin/python problem12/part3.py
+.venv/bin/python problem12/part4.py
+.venv/bin/python problem12/part4.py --parameters problem12/results/part3.npz
+```
+
+Part 2 estimates four tank masses and two upper-tank inflows using the two
+measured lower levels. In `common/CDEKF.py`, RK4 propagates the nonlinear
+mean and continuous covariance together over four substeps per 5 s interval.
+The simulator drives each inflow with an independent continuous random walk.
+Problem 11 uses held disturbance samples. Both experiments share physical
+constants, routing, and equilibrium calculations.
+
+Part 3 fits four outlet areas, flow diffusion, and sensor standard deviation
+to the Gaussian one-step innovations. It compares true and fitted parameter
+predictions against the same held-out measurements. The NPZ stores parameters
+in the order `[a1, a2, a3, a4, sigma_d, sigma_y]`.
+
+Part 4 uses `common/NMPC.py` to solve one 20-step direct multiple-shooting
+horizon from a corrected CD-EKF estimate. Each shooting interval calls the
+shared CasADi mass transition with the estimated inflows held constant.
+The objective uses Problem 11's tracking, pump, and move weights, centered
+on the level reference, nominal pump flows, and previous move respectively.
+Absolute pump bounds are 0–1000 cm³/s. Each run writes figures and trajectory
+arrays to `problem12/results/`. To check the dynamics against the Problem 5
+linearization, EKF timing and covariance, and shooting nodes against an
+independent ODE rollout, run `.venv/bin/python checks/validateProblem12.py`.
+
 ## Migration mapping and deliberate corrections
 
 Sources are from `../../MPC/four-tank-model`; the source directory is untouched.
