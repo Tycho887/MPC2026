@@ -12,7 +12,10 @@ stamps = dependencies.map do |n, deps|
   [n, Digest::SHA256.hexdigest(JSON.generate(subset))]
 end.to_h
 
-if ARGV.empty?
+if ARGV == ['--mpc']
+  puts JSON.generate(config.merge(settings.slice(*(8..11).map { |n| "problem_#{n}" }),
+                                  'model_stamp' => stamps.fetch(6)))
+elsif ARGV.empty?
   puts JSON.generate(config.merge('stamps' => stamps.values))
 else
   root = File.expand_path('../../', __dir__)
@@ -24,7 +27,7 @@ else
       lines << "\\expandafter\\def\\csname exp.#{key}\\endcsname{#{Array(value).join(', ')}}"
     end
   end
-  flatten.call('', config)
+  flatten.call('', config.merge(settings.slice(*(8..11).map { |n| "problem_#{n}" })))
   fit = config.fetch('problem_4')
   flatten.call('fit.percent', config['problem_2']['pump_step_percent'] *
     fit['step_scales'].fetch(fit['fit_step_index'] - 1))

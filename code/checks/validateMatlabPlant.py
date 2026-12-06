@@ -1,4 +1,4 @@
-"""Replay Problem 2 and the Problem 3 P feedback loop through MATLAB Engine."""
+"""Replay the MATLAB records for Problems 2, 3 and 6 through the Python adapter."""
 from pathlib import Path
 import sys
 
@@ -12,11 +12,11 @@ from common.matlab2python import MatlabPlant
 
 def main():
     with matlab.engine.start_matlab() as engine:
-        for n in (2, 3):
+        for n in (2, 3, 6):
             data = code / f"problem{n:02d}/results/experiment.mat"
             engine.workspace["matPath"] = str(data)
             engine.eval(f"data{n} = load(matPath);", nargout=0)
-        for j, model in enumerate(MatlabPlant.functions, 1):
+        for j, model in enumerate(("deterministic", "held", "sde"), 1):
             run = engine.eval(f"data2.result.runs{{{j}}}")
             plant = MatlabPlant(engine, model)
             y, z = plant.measure()
@@ -38,7 +38,26 @@ def main():
             np.testing.assert_allclose(applied, pumps[:, k], atol=1e-9)
             y, _ = plant.step(applied)
             np.testing.assert_allclose(y, measurements[:, k+1], atol=1e-10)
-    print("All three open-loop replays and the measured-feedback rollout agree.")
+        for kind, truth in (("linear_sde", "Linear"), ("sde", "Nonlinear")):
+            record = "data6.result.sde.with_steps." + truth
+            bias = np.asarray(engine.eval(record + ".bias"))
+            plant = MatlabPlant(engine, kind, bias=bias)
+            y_ref = np.asarray(engine.eval(record + ".y"))
+            z_ref = np.asarray(engine.eval(record + ".z"))
+            pumps = np.asarray(engine.eval("data6.result.config.u"))
+            paired = MatlabPlant(engine, kind, bias=bias)
+            constant_pumps = MatlabPlant(engine, kind, bias=bias)
+            y, z = plant.measure()
+            for k in range(y_ref.shape[1]):
+                np.testing.assert_allclose(y, y_ref[:, k], atol=1e-10, rtol=0)
+                np.testing.assert_allclose(z, z_ref[:, k], atol=1e-10, rtol=0)
+                if k+1 < y_ref.shape[1]:
+                    y, z = plant.step(pumps[:, k])
+                    y0, z0 = constant_pumps.step(u0)
+                    ys, zs = paired.step(np.column_stack((pumps[:, k], u0)))
+                    np.testing.assert_allclose(ys, np.column_stack((y, y0)), atol=1e-10, rtol=0)
+                    np.testing.assert_allclose(zs, np.column_stack((z, z0)), atol=1e-10, rtol=0)
+    print("Problem 2, 3 and both Problem 6 SDE replays agree.")
 
 
 if __name__ == "__main__":

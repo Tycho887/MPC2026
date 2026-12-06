@@ -10,6 +10,8 @@ priors = [c.problem_6.mass_prior_sd c.problem_6.identified_prior_sd];
 w = experimentNoise(c); N = numel(c.t);
 du = c.u-c.op.u;
 Ts = c.problem_2.Ts;
+linearConfig = c;
+linearConfig.linear = analytical;
 linear = discretizeLinearModel(analytical,Ts,'zoh');
 scenarios = {'no_steps','with_steps'};
 models = {@stochastic_zoh_plant,@stochastic_sde_plant};
@@ -27,12 +29,8 @@ for b = 1:2
             if b==1
                 x(:,k+1) = linear.A*x(:,k)+linear.B*du(:,k)+linear.E*(nonlinear.d(:,k)-c.op.d);
             else
-                state = x(:,k); dt = c.problem_2.dt_sde;
-                for j = 1:c.substeps
-                    state = state + dt*(analytical.A*state+analytical.B*du(:,k)+analytical.E*bias(:,k)) ...
-                        + analytical.diffusion*sqrt(dt)*w.sde(:,j,k);
-                end
-                x(:,k+1) = state;
+                x(:,k+1) = linear_sde_plant(x(:,k),c.u(:,k),c.op.d+bias(:,k), ...
+                    linearConfig,w.sde(:,:,k),w.v(:,k+1));
             end
         end
         linearZ = c.op.z+linear.C*x;

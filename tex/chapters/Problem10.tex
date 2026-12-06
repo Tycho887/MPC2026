@@ -1,0 +1,42 @@
+\chapter{MPC with Soft Output Constraints}
+\label{chap:problem10}
+
+A hard level band can conflict with the pump limits. Starting at equilibrium,
+even both pumps at their upper bound give first-sample rises of only
+$(0.40,0.46)$~cm for the ordinary analytical model. Requiring both levels to
+rise by $1$~cm in that sample would make the QP infeasible.
+
+Let $S,T\ge0$ collect the lower and upper slacks, one pair per predicted
+level. The pump bounds of Table~\ref{tab:p9-bounds} still
+apply. With $Z=b_k+\Gamma U$ from \eqref{eq:p8-prediction}, the new terms are
+\begin{equation}
+ z_{\min}-S\le Z\le z_{\max}+T,\qquad
+ J_{\mathrm{soft}}=J(U)+\alpha\,\mathbf1^\top(S+T)
+                 +\tfrac12\beta^2(\|S\|_2^2+\|T\|_2^2),
+ \label{eq:p10-soft}
+\end{equation}
+where the bounds repeat at each prediction step. The linear penalty charges
+even small violations, and the quadratic term raises the marginal cost of
+larger ones. A Huber penalty would instead give a linear tail.
+\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9} QP
+with these slack variables and two sets of inequality rows.
+
+\begin{table}[htbp]\centering
+\caption{Output settings for both lower tanks. The band is fixed relative to equilibrium.}
+\label{tab:p10-band}
+\begin{tabular}{@{}ll@{}}\toprule
+Level deviation band & $+1$ to $+3$~cm \\
+Slack weights on each side & $\alpha=1$, $\beta=10$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{tex/chapters/results/problem10/soft_constrained_mpc.pdf}
+\caption{Prediction with the soft level band (shaded) and hard pump limits.}
+\label{fig:p10-prediction}
+\end{figure}
+
+All four designs use lower slack for the first three predictions.
+The tank~1 reference then lies $0.64$~cm above the band. At 100~s the
+ordinary analytical design predicts $3.33$~cm for tank~1, using $0.33$~cm
+of upper slack. With pump bounds alone it predicted $3.75$~cm.

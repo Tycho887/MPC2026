@@ -66,76 +66,34 @@ problem_7:
   solver: "quadprog"
   tol: 1.0e-8
 
-problem_8:                              # Unconstrained MPC
-  Ts: 5.0
+# The MPC chapters use the clock, equilibrium, and SDE noise of Problem 2.
+# Each chapter adds its constraints to the preceding design.
+problem_8:
   N: 20
-  Q_z: [10.0, 10.0]
-  R_u: [0.01, 0.01]
-  S_du: [0.1, 0.1]
+  Wz: [10, 10]              # diagonal factors in ||Wz (z-r)||²
+  Wu: [0.01, 0.01]
+  Wdu: [1, 1]
+  preview_step_sample: 5    # first Problem 3 reference change in the single pass
 
-problem_9:                              # Input-Constrained MPC
-  Ts: 5.0
-  N: 20
-  Q_z: [10.0, 10.0]
-  R_u: [0.01, 0.01]
-  S_du: [0.1, 0.1]
-  du_min: [-50.0, -50.0]
-  du_max: [50.0, 50.0]
+problem_9:
+  u_min: [0, 0]             # pump deviations from equilibrium [cm³/s]
+  u_max: [50, 50]
 
-problem_10:                             # Input- and Soft-Output-Constrained MPC
-  Ts: 5.0
-  N: 20
-  Q_z: [10.0, 10.0]
-  R_u: [0.01, 0.01]
-  S_du: [0.1, 0.1]
-  du_min: [-50.0, -50.0]
-  du_max: [50.0, 50.0]
-  z_soft_min: [10.0, 10.0]
-  z_soft_max: [25.0, 25.0]
-  slack_l1: [100.0, 100.0]
-  slack_l2: [500.0, 500.0]
+problem_10:
+  z_soft_min: [1, 1]        # lower-level deviations from equilibrium [cm]
+  z_soft_max: [3, 3]
+  slack_l1: [1, 1]
+  slack_l2: [10, 10]        # diagonal factor in the squared slack norm
 
-# Named closed-loop runs (uniform schema for side-by-side comparison)
+# Track Problem 3's levels under the persistent inflow changes of Problem 6.
 problem_11:
-  exp_1:
-    label: "Unconstrained LMPC on Nonlinear Plant"
-    mpc_type: "unconstrained"           # problem_8
-    model_source: "prob5_lin"
-    plant: "nonlinear_sde"
-    Ts: 5.0
-    t_end: 900.0
-    N: 20
-    Q_z: [10.0, 10.0]
-    R_u: [0.01, 0.01]
-    S_du: [0.1, 0.1]
-    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
-    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
-  exp_2:
-    label: "Input-Constrained LMPC on Nonlinear Plant"
-    mpc_type: "input_constrained"       # problem_9
-    model_source: "prob5_lin"
-    plant: "nonlinear_sde"
-    Ts: 5.0
-    t_end: 900.0
-    N: 20
-    Q_z: [10.0, 10.0]
-    R_u: [0.01, 0.01]
-    S_du: [0.1, 0.1]
-    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
-    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
-  exp_3:
-    label: "Soft-Constrained LMPC on Nonlinear Plant"
-    mpc_type: "soft_constrained"        # problem_10
-    model_source: "prob5_lin"
-    plant: "nonlinear_sde"
-    Ts: 5.0
-    t_end: 900.0
-    N: 20
-    Q_z: [10.0, 10.0]
-    R_u: [0.01, 0.01]
-    S_du: [0.1, 0.1]
-    z_ref_steps: [{t: 0.0, z: [15.0, 15.0]}, {t: 200.0, z: [19.0, 14.0]}]
-    d_steps: [{t: 550.0, delta_d: [35.0, 0.0]}]
+  plants: [linear_sde, nonlinear_sde]
+  n_seeds: 32
+  base_seed: 112026
+  tolerance: 0.1            # settling band as a fraction of each reference step
+  exp_1: {controller: 8, label: Unconstrained}
+  exp_2: {controller: 9, label: Input-constrained}
+  exp_3: {controller: 10, label: Soft-output-constrained}
 
 # ---------------------------------------------------------------------------
 # Problem 12: Nonlinear MPC (CD-EKF, PEM, Bound-Constrained NMPC)
@@ -150,7 +108,7 @@ problem_12:
     t_end: 1000.0
     estimated_params: ["gamma1", "gamma2"]
     theta_init: [0.5, 0.5]
-  exp_6:                                # Shares scenario/weights with problem_11.exp_2 for direct NMPC vs LMPC comparison
+  exp_6:
     label: "Bound-Constrained NMPC on Nonlinear Plant"
     mpc_type: "nmpc_bound_constrained"
     model_source: "nonlinear_sde"

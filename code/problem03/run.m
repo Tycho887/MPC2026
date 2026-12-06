@@ -8,11 +8,7 @@ model = analyticalModel(c);
 W = dcgain(model.G) \ eye(2);
 effective = minreal(model.G*W,1e-8);
 N = numel(c.t);
-reference = zeros(2,N);
-for k = 1:N
-    op = FourTankSystem.steadyState(c.u(:,k),c.op.d,c.p);
-    reference(:,k) = op.z;
-end
+reference = levelReference(c);
 baseline = openLoop(@stochastic_zoh_plant,c,c.u,repmat(c.op.d,1,N),w);
 types = c.problem_3.controllers;
 result = struct('reference',reference,'baseline',baseline,'W',W);

@@ -1,0 +1,40 @@
+\chapter{Input-Constrained MPC}
+\label{chap:problem9}
+
+The pump limits apply to each command, while the tracking and move penalties
+couple successive commands. The regulator minimizes \eqref{eq:p8-objective}
+subject to the componentwise bounds $l\le U\le u$ in
+Table~\ref{tab:p9-bounds}. At the optimum,
+\[
+ HU+g_k-\lambda_l+\lambda_u=0,\qquad
+ \lambda_l\ge0,\quad\lambda_u\ge0,
+\]
+where each multiplier can be positive only at its corresponding bound \citep[Ch.~16]{Nocedal:Wright:2006}.
+The active bounds depend on the estimate and the reference.
+\texttt{InputConstraints} supplies the limits to the QP from
+Chapter~\ref{chap:problem8}. The regulator reuses the scaled Hessian and
+calls the active-set solver DAQP online to determine the plan.
+
+\begin{table}[htbp]\centering
+\caption{Pump limits for both channels. Other settings follow Table~\ref{tab:p8-design}.}
+\label{tab:p9-bounds}
+\begin{tabular}{@{}lrr@{}}\toprule
+Flow (cm$^3$/s) & Lower & Upper \\ \midrule
+Deviation from nominal & 0 & 50 \\
+Absolute pump flow & 300 & 350 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{tex/chapters/results/problem09/input_constrained_mpc.pdf}
+\caption{Single-horizon prediction with hard pump limits. Dotted horizontal
+lines in the pump panels mark the admissible range.}
+\label{fig:p9-prediction}
+\end{figure}
+
+For the ordinary analytical design, pump~1 reaches its upper bound for four
+samples and pump~2 reaches its lower bound for five (Figure~\ref{fig:p9-prediction}).
+At the reference change the predicted tank~1 rise falls from $1.58$ to
+$1.45$~cm. The same bounds leave the augmented analytical plan unchanged
+because its unconstrained optimum is already feasible. The augmented
+identified design reaches the upper bound for one sample.
