@@ -1,0 +1,82 @@
+\DeclareRobustCommand{\ExpValue}[1]{\csname exp.#1\endcsname}
+\expandafter\def\csname exp.fourtank_constants.A\endcsname{380.1327, 380.1327, 380.1327, 380.1327}
+\expandafter\def\csname exp.fourtank_constants.a\endcsname{1.2272, 1.2272, 1.2272, 1.2272}
+\expandafter\def\csname exp.fourtank_constants.gamma\endcsname{0.6, 0.7}
+\expandafter\def\csname exp.fourtank_constants.g\endcsname{981}
+\expandafter\def\csname exp.fourtank_constants.rho\endcsname{1}
+\expandafter\def\csname exp.fourtank_constants.u_min\endcsname{0, 0}
+\expandafter\def\csname exp.fourtank_constants.u_max\endcsname{1000, 1000}
+\expandafter\def\csname exp.fourtank_constants.z_min\endcsname{0, 0, 0, 0}
+\expandafter\def\csname exp.fourtank_constants.z_max\endcsname{60, 60, 60, 60}
+\expandafter\def\csname exp.fourtank_constants.steady_state.u_bar\endcsname{300, 300}
+\expandafter\def\csname exp.fourtank_constants.steady_state.d_bar\endcsname{20, 20}
+\expandafter\def\csname exp.problem_2.Ts\endcsname{5}
+\expandafter\def\csname exp.problem_2.dt_sde\endcsname{0.1}
+\expandafter\def\csname exp.problem_2.t_end\endcsname{1200}
+\expandafter\def\csname exp.problem_2.seed\endcsname{100}
+\expandafter\def\csname exp.problem_2.pump_step_times\endcsname{200, 600}
+\expandafter\def\csname exp.problem_2.pump_step_percent\endcsname{10}
+\expandafter\def\csname exp.problem_2.held_flow_sd\endcsname{5}
+\expandafter\def\csname exp.problem_2.diffusion\endcsname{5}
+\expandafter\def\csname exp.problem_2.sensor_sd\endcsname{0.5}
+\expandafter\def\csname exp.problem_3.controllers\endcsname{P, PI, PIDF}
+\expandafter\def\csname exp.problem_3.crossover\endcsname{0.02}
+\expandafter\def\csname exp.problem_4.step_scales\endcsname{1, 2.5, 5}
+\expandafter\def\csname exp.problem_4.noise_scales\endcsname{0.5, 1, 2}
+\expandafter\def\csname exp.problem_4.fit_step_index\endcsname{2}
+\expandafter\def\csname exp.problem_4.fit_noise_index\endcsname{2}
+\expandafter\def\csname exp.problem_4.baseline_window\endcsname{50}
+\expandafter\def\csname exp.problem_5.n_markov\endcsname{60}
+\expandafter\def\csname exp.problem_6.bias_times\endcsname{300, 550}
+\expandafter\def\csname exp.problem_6.bias_steps\endcsname{15, -10}
+\expandafter\def\csname exp.problem_6.bias_walk_sd\endcsname{1}
+\expandafter\def\csname exp.problem_6.mass_prior_sd\endcsname{400}
+\expandafter\def\csname exp.problem_6.identified_prior_sd\endcsname{1}
+\expandafter\def\csname exp.problem_6.bias_prior_sd\endcsname{10}
+\expandafter\def\csname exp.problem_6.bias_window\endcsname{150}
+\expandafter\def\csname exp.problem_8.N\endcsname{20}
+\expandafter\def\csname exp.problem_8.Wz\endcsname{10, 10}
+\expandafter\def\csname exp.problem_8.Wu\endcsname{0.01, 0.01}
+\expandafter\def\csname exp.problem_8.Wdu\endcsname{1, 1}
+\expandafter\def\csname exp.problem_8.preview_step_sample\endcsname{5}
+\expandafter\def\csname exp.problem_9.u_min\endcsname{0, 0}
+\expandafter\def\csname exp.problem_9.u_max\endcsname{50, 50}
+\expandafter\def\csname exp.problem_10.z_soft_min\endcsname{1, 1}
+\expandafter\def\csname exp.problem_10.z_soft_max\endcsname{3, 3}
+\expandafter\def\csname exp.problem_10.slack_l1\endcsname{1, 1}
+\expandafter\def\csname exp.problem_10.slack_l2\endcsname{10, 10}
+\expandafter\def\csname exp.problem_11.plants\endcsname{linear_sde, nonlinear_sde}
+\expandafter\def\csname exp.problem_11.n_seeds\endcsname{32}
+\expandafter\def\csname exp.problem_11.base_seed\endcsname{112026}
+\expandafter\def\csname exp.problem_11.tolerance\endcsname{0.1}
+\expandafter\def\csname exp.problem_11.oscillation_period\endcsname{400}
+\expandafter\def\csname exp.problem_11.oscillation_amplitudes\endcsname{0.5, 3, 8}
+\expandafter\def\csname exp.problem_11.exp_1.controller\endcsname{8}
+\expandafter\def\csname exp.problem_11.exp_1.label\endcsname{Unconstrained}
+\expandafter\def\csname exp.problem_11.exp_2.controller\endcsname{9}
+\expandafter\def\csname exp.problem_11.exp_2.label\endcsname{Input-constrained}
+\expandafter\def\csname exp.problem_11.exp_3.controller\endcsname{10}
+\expandafter\def\csname exp.problem_11.exp_3.label\endcsname{Soft-output-constrained}
+\expandafter\def\csname exp.problem_12.pem_12_3.train_seed\endcsname{45}
+\expandafter\def\csname exp.problem_12.pem_12_3.validation_seed\endcsname{99}
+\expandafter\def\csname exp.problem_12.pem_12_3.train_intervals\endcsname{2400}
+\expandafter\def\csname exp.problem_12.pem_12_3.validation_intervals\endcsname{240}
+\expandafter\def\csname exp.problem_12.pem_12_3.excitation_amplitude\endcsname{130, 130}
+\expandafter\def\csname exp.problem_12.pem_12_3.hold_intervals\endcsname{5, 24}
+\expandafter\def\csname exp.problem_12.pem_12_3.starting_points\endcsname{1.0, 1.4, 0.95, 1.45, 0.52, 0.58, 2.0, 0.8, 1.4, 1.0, 1.45, 0.95, 0.68, 0.75, 10.0, 0.35}
+\expandafter\def\csname exp.problem_12.exp_6.label\endcsname{Soft-output-constrained NMPC on nonlinear MATLAB SDE}
+\expandafter\def\csname exp.problem_12.exp_6.linear_comparison\endcsname{P5 analytic + offset-free}
+\expandafter\def\csname exp.problem_12.exp_6.controller\endcsname{10}
+\expandafter\def\csname exp.problem_13.horizon_hours\endcsname{168}
+\expandafter\def\csname exp.problem_13.simulation_hours\endcsname{168}
+\expandafter\def\csname exp.problem_13.equivalent_head_m\endcsname{100}
+\expandafter\def\csname exp.problem_13.efficiency\endcsname{0.95}
+\expandafter\def\csname exp.problem_13.tariff.hour\endcsname{0, 6, 16, 22}
+\expandafter\def\csname exp.problem_13.tariff.price\endcsname{0.25, 0.75, 1.5, 0.75}
+\expandafter\def\csname exp.problem_13.regulated_band_cm\endcsname{12, 50}
+\expandafter\def\csname exp.problem_13.pump_ramp\endcsname{100}
+\expandafter\def\csname exp.problem_13.fee_multipliers\endcsname{0.1, 0.3, 1, 3, 10}
+\expandafter\def\csname exp.problem_13.excursion_target_cm\endcsname{1}
+\expandafter\def\csname exp.problem_13.seed\endcsname{132026}
+\expandafter\def\csname exp.fit.percent\endcsname{25.0}
+\expandafter\def\csname exp.fit.noise\endcsname{1}

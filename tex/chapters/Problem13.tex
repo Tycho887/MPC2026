@@ -73,6 +73,218 @@
 \chapter{Economic Linear MPC and Nonlinear MPC}
 \label{chap:problem13}
 
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily,
+    pipe/.style={line width=1.4pt, blue!65!black},
+    river/.style={line width=1.4pt, cyan!70!blue, decorate, decoration={snake, amplitude=1.2pt, segment length=6.5pt}},
+    elecBuy/.style={line width=1.2pt, red!75!black, densely dashed},
+    elecSell/.style={line width=1.4pt, green!55!black},
+    tankwall/.style={line width=1.3pt, black!80},
+    regime/.style={green!55!black, densely dashed, line width=0.9pt},
+    halo/.style={preaction={draw=brown!14, line width=3.8pt}}
+]
+
+% --- 1. Background Mountain Terrain (High Elevation) ---
+\fill[brown!14]
+    (0.4, 0.9) -- (0.4, 2.0)
+    .. controls (1.1, 3.6) and (1.7, 7.0) .. (2.5, 8.9)
+    .. controls (3.2, 9.8) and (4.7, 9.8) .. (5.7, 8.6)
+    .. controls (6.5, 7.9) and (7.5, 7.9) .. (8.3, 8.6)
+    .. controls (9.3, 9.8) and (10.8, 9.8) .. (11.5, 8.9)
+    .. controls (12.3, 7.0) and (12.9, 3.6) .. (13.6, 2.0)
+    -- (13.6, 0.9) -- cycle;
+
+\draw[brown!40, line width=0.9pt]
+    (0.4, 2.0)
+    .. controls (1.1, 3.6) and (1.7, 7.0) .. (2.5, 8.9)
+    .. controls (3.2, 9.8) and (4.7, 9.8) .. (5.7, 8.6)
+    .. controls (6.5, 7.9) and (7.5, 7.9) .. (8.3, 8.6)
+    .. controls (9.3, 9.8) and (10.8, 9.8) .. (11.5, 8.9)
+    .. controls (12.3, 7.0) and (12.9, 3.6) .. (13.6, 2.0);
+
+% --- 2. Lower Tailrace Basin ---
+\fill[cyan!35!blue!30] (0.4, 0.0) rectangle (13.6, 0.9);
+\draw[blue!55!cyan, line width=1pt] (0.4, 0.9) -- (13.6, 0.9);
+\draw[tankwall] (0.4, 1.15) -- (0.4, 0.0) -- (13.6, 0.0) -- (13.6, 1.15);
+\node[font=\footnotesize\bfseries, blue!40!black] at (7.0, 0.42) {Lower Tailrace Basin};
+
+% --- 3. Upper Reservoirs (Tanks 3 & 4, Unmeasured) ---
+% Tank 3
+\fill[white] (3.0, 6.7) rectangle (5.2, 8.3);
+\fill[cyan!40!blue!30] (3.0, 6.7) rectangle (5.2, 7.65);
+\draw[blue!50!cyan, line width=0.8pt] (3.0, 7.65) -- (5.2, 7.65);
+\draw[tankwall, dashed] (3.0, 8.3) -- (3.0, 6.7) -- (5.2, 6.7) -- (5.2, 8.3);
+\node[font=\footnotesize\bfseries] at (4.1, 7.98) {Tank 3};
+\node[font=\scriptsize] at (4.1, 7.28) {$m_3,\; h_3$};
+\node[font=\tiny, black!70] at (4.1, 6.92) {(unmeasured)};
+
+% Tank 4
+\fill[white] (8.8, 6.7) rectangle (11.0, 8.3);
+\fill[cyan!40!blue!30] (8.8, 6.7) rectangle (11.0, 7.55);
+\draw[blue!50!cyan, line width=0.8pt] (8.8, 7.55) -- (11.0, 7.55);
+\draw[tankwall, dashed] (8.8, 8.3) -- (8.8, 6.7) -- (11.0, 6.7) -- (11.0, 8.3);
+\node[font=\footnotesize\bfseries] at (9.9, 7.98) {Tank 4};
+\node[font=\scriptsize] at (9.9, 7.28) {$m_4,\; h_4$};
+\node[font=\tiny, black!70] at (9.9, 6.92) {(unmeasured)};
+
+% --- 4. Lower Forebay Reservoirs (Tanks 1 & 2, Measured + Regulated Regime) ---
+% Tank 1
+\fill[white] (3.0, 3.7) rectangle (5.2, 5.6);
+\fill[cyan!40!blue!30] (3.0, 3.7) rectangle (5.2, 4.78);
+\fill[green!60!black, opacity=0.16] (3.0, 4.2) rectangle (5.2, 5.1);
+\draw[blue!50!cyan, line width=0.8pt] (3.0, 4.78) -- (5.2, 4.78);
+\draw[regime] (3.0, 4.2) -- (5.2, 4.2);
+\draw[regime] (3.0, 5.1) -- (5.2, 5.1);
+\draw[tankwall] (3.0, 5.6) -- (3.0, 3.7) -- (5.2, 3.7) -- (5.2, 5.6);
+\node[font=\footnotesize\bfseries] at (4.1, 5.36) {Tank 1};
+\node[font=\scriptsize] at (4.1, 4.63) {$y_1 = h_1$};
+\node[font=\tiny, black!70] at (4.1, 3.93) {(measured)};
+\node[font=\scriptsize, green!45!black, anchor=east] at (2.94, 5.1) {$h_{\max}$};
+\node[font=\scriptsize, green!45!black, anchor=east] at (2.94, 4.2) {$h_{\min}$};
+
+% Tank 2
+\fill[white] (8.8, 3.7) rectangle (11.0, 5.6);
+\fill[cyan!40!blue!30] (8.8, 3.7) rectangle (11.0, 4.68);
+\fill[green!60!black, opacity=0.16] (8.8, 4.2) rectangle (11.0, 5.1);
+\draw[blue!50!cyan, line width=0.8pt] (8.8, 4.68) -- (11.0, 4.68);
+\draw[regime] (8.8, 4.2) -- (11.0, 4.2);
+\draw[regime] (8.8, 5.1) -- (11.0, 5.1);
+\draw[tankwall] (8.8, 5.6) -- (8.8, 3.7) -- (11.0, 3.7) -- (11.0, 5.6);
+\node[font=\footnotesize\bfseries] at (9.9, 5.36) {Tank 2};
+\node[font=\scriptsize] at (9.9, 4.63) {$y_2 = h_2$};
+\node[font=\tiny, black!70] at (9.9, 3.93) {(measured)};
+\node[font=\scriptsize, green!45!black, anchor=west] at (11.06, 5.1) {$h_{\max}$};
+\node[font=\scriptsize, green!45!black, anchor=west] at (11.06, 4.2) {$h_{\min}$};
+
+% Regulated Regime Callout
+\node[draw=green!50!black, fill=green!7, rounded corners=2pt, align=center,
+      font=\scriptsize, inner sep=3.5pt] (regimeBox) at (7.0, 6.02)
+      {\textbf{Regulated Regime}\\$h_{\min} \le h_i \le h_{\max}$\\[-1pt]{\tiny(soft constraint penalty outside)}};
+\draw[->, green!50!black, densely dotted, line width=0.8pt] (regimeBox.west) -- (5.22, 4.95);
+\draw[->, green!50!black, densely dotted, line width=0.8pt] (regimeBox.east) -- (8.78, 4.95);
+
+% --- 5. Natural River Inflows (Unmeasured Disturbances) ---
+\draw[river, ->] (3.6, 10.15) -- (3.6, 8.32);
+\node[font=\scriptsize, cyan!55!blue, align=center] at (3.6, 10.52)
+    {\textbf{River Inflow} $F_3$\\[-1pt]{\tiny(unmeasured disturbance)}};
+
+\draw[river, ->] (10.4, 10.15) -- (10.4, 8.32);
+\node[font=\scriptsize, cyan!55!blue, align=center] at (10.4, 10.52)
+    {\textbf{River Inflow} $F_4$\\[-1pt]{\tiny(unmeasured disturbance)}};
+
+% --- 6. Inter-Tank Gravity Discharge ---
+\draw[pipe, ->] (4.45, 6.7) -- (4.45, 5.62);
+\node[font=\scriptsize, blue!65!black, anchor=west] at (4.52, 6.18) {$q_3$};
+
+\draw[pipe, ->] (9.55, 6.7) -- (9.55, 5.62);
+\node[font=\scriptsize, blue!65!black, anchor=east] at (9.48, 6.18) {$q_4$};
+
+% --- 7. Pumps & Split Valves (Pumping Mode) ---
+% Pump 1
+\draw[pipe] (1.2, 0.55) -- (1.2, 1.94);
+\draw[thick, fill=white] (1.2, 2.3) circle (0.36);
+\fill[black!80] (1.2, 2.54) -- (0.98, 2.12) -- (1.42, 2.12) -- cycle;
+\node[font=\scriptsize, anchor=east, align=right] at (0.78, 2.3) {\textbf{Pump 1}\\{\tiny$\eta=0.95$}};
+
+% Pump 2
+\draw[pipe] (12.8, 0.55) -- (12.8, 1.94);
+\draw[thick, fill=white] (12.8, 2.3) circle (0.36);
+\fill[black!80] (12.8, 2.54) -- (12.58, 2.12) -- (13.02, 2.12) -- cycle;
+\node[font=\scriptsize, anchor=west, align=left] at (13.22, 2.3) {\textbf{Pump 2}\\{\tiny$\eta=0.95$}};
+
+% Pump 1 Discharge & Split Valve 1
+\draw[pipe, ->] (1.2, 2.66) -- (1.2, 5.83);
+\node[font=\scriptsize, blue!65!black, anchor=east] at (1.08, 4.35) {$F_1$};
+% Valve 1 symbol
+\draw[thick, fill=white] (1.02, 5.83) -- (1.38, 5.83) -- (1.2, 6.05) -- cycle;
+\draw[thick, fill=white] (1.02, 6.27) -- (1.38, 6.27) -- (1.2, 6.05) -- cycle;
+\draw[thick, fill=white] (1.42, 5.87) -- (1.42, 6.23) -- (1.2, 6.05) -- cycle;
+\node[font=\scriptsize, anchor=east] at (0.96, 6.05) {$\gamma_1$};
+
+% Pump 2 Discharge & Split Valve 2
+\draw[pipe, ->] (12.8, 2.66) -- (12.8, 5.83);
+\node[font=\scriptsize, blue!65!black, anchor=west] at (12.92, 4.35) {$F_2$};
+% Valve 2 symbol
+\draw[thick, fill=white] (12.62, 5.83) -- (12.98, 5.83) -- (12.8, 6.05) -- cycle;
+\draw[thick, fill=white] (12.62, 6.27) -- (12.98, 6.27) -- (12.8, 6.05) -- cycle;
+\draw[thick, fill=white] (12.58, 5.87) -- (12.58, 6.23) -- (12.8, 6.05) -- cycle;
+\node[font=\scriptsize, anchor=west] at (13.04, 6.05) {$\gamma_2$};
+
+% Direct Branches to Tanks 1 & 2
+\draw[pipe, ->] (1.42, 6.05) -- (3.55, 6.05) -- (3.55, 5.62);
+\node[font=\scriptsize, blue!65!black, anchor=south] at (2.45, 6.08) {$\gamma_1 F_1$};
+
+\draw[pipe, ->] (12.58, 6.05) -- (10.45, 6.05) -- (10.45, 5.62);
+\node[font=\scriptsize, blue!65!black, anchor=south] at (11.55, 6.08) {$\gamma_2 F_2$};
+
+% Cross-Branches to Upper Tanks 3 & 4 (with clean halo bridges)
+\draw[pipe, halo, ->] (12.8, 6.27) -- (12.8, 8.78) -- (4.65, 8.78) -- (4.65, 8.32);
+\node[font=\scriptsize, blue!65!black, anchor=north] at (7.0, 8.74) {$(1-\gamma_2)F_2$};
+
+\draw[pipe, halo, ->] (1.2, 6.27) -- (1.2, 9.22) -- (9.35, 9.22) -- (9.35, 8.32);
+\node[font=\scriptsize, blue!65!black, anchor=south] at (7.0, 9.25) {$(1-\gamma_1)F_1$};
+
+% --- 8. Power House (Turbines & Generation) ---
+\node[draw=black!80, thick, fill=gray!12, rounded corners=3pt,
+      minimum width=2.75cm, minimum height=1.22cm, align=center] (powerhouse) at (7.0, 2.55) {};
+\node[font=\footnotesize\bfseries] at (7.0, 2.90) {Power House};
+\node[font=\scriptsize] at (7.0, 2.56) {Turbines ($\eta = 0.95$)};
+\node[font=\scriptsize, green!45!black] at (7.0, 2.22) {$P_{\mathrm{gen}} \propto \eta(q_1 + q_2)$};
+
+% Turbine Inflows from Tanks 1 & 2
+\draw[pipe, ->] (4.1, 3.7) -- (4.1, 2.90) -- (5.62, 2.90);
+\node[font=\scriptsize, blue!65!black, anchor=south] at (4.85, 2.93) {$q_1$};
+
+\draw[pipe, ->] (9.9, 3.7) -- (9.9, 2.90) -- (8.38, 2.90);
+\node[font=\scriptsize, blue!65!black, anchor=south] at (9.15, 2.93) {$q_2$};
+
+% Tailrace Discharge to Lower Basin
+\draw[pipe, ->] (7.0, 1.94) -- (7.0, 0.92);
+\node[font=\scriptsize, blue!65!black, anchor=west] at (7.08, 1.43) {$q_1 + q_2$};
+
+% --- 9. Electricity Market / Grid & Arbitrage Flows ---
+\node[draw=orange!75!black, thick, fill=orange!8, rounded corners=3pt,
+      minimum width=2.75cm, minimum height=1.15cm] (grid) at (7.0, 4.70) {};
+\node[font=\scriptsize\bfseries, orange!55!black] at (7.0, 5.06) {Electricity Market};
+% Stylized diurnal price curve inside market box
+\draw[orange!85!black, thick, domain=0:2.0, samples=50]
+    plot ({6.0 + \x}, {4.68 + 0.14*sin(360*\x*1.5)});
+\node[font=\tiny, black!75] at (7.0, 4.30) {Known price $c(t)$ (day/night)};
+
+% Bidirectional Electricity Exchange (Grid <-> Power House)
+\draw[elecSell, ->] (7.38, 3.16) -- (7.38, 4.12);
+\node[font=\scriptsize, green!45!black, anchor=west, align=left] at (7.45, 3.64)
+    {\textbf{Sell}\\{\tiny high $c(t)$}};
+
+\draw[elecBuy, ->] (6.62, 4.12) -- (6.62, 3.16);
+\node[font=\scriptsize, red!75!black, anchor=east, align=right] at (6.55, 3.64)
+    {\textbf{Buy}\\{\tiny low $c(t)$}};
+
+% Power Supply to Pumps (Clear of Turbine Pipes)
+\draw[elecBuy, ->] (5.62, 2.30) -- (1.56, 2.30);
+\node[font=\scriptsize, red!75!black, anchor=north] at (3.60, 2.25)
+    {Pumping power ($\propto F_1 / \eta$)};
+
+\draw[elecBuy, ->] (8.38, 2.30) -- (12.44, 2.30);
+\node[font=\scriptsize, red!75!black, anchor=north] at (10.40, 2.25)
+    {Pumping power ($\propto F_2 / \eta$)};
+
+% --- 10. Elevation Indicator ---
+\draw[black!55, densely dotted] (13.7, 0.9) -- (14.45, 0.9);
+\draw[black!55, densely dotted] (11.1, 3.7) -- (14.45, 3.7);
+\draw[<->, black!65, thick] (14.25, 0.92) -- (14.25, 3.68);
+\node[font=\scriptsize, black!70, rotate=90, anchor=north] at (14.32, 2.30) {High Elevation};
+
+\end{tikzpicture}%
+}
+\caption{Conceptual representation of the Modified Four-Tank System as a pumped-storage hydropower plant for Economic MPC. Unmeasured natural river inflows ($F_3, F_4$) feed the elevated upper reservoirs (Tanks~3 and~4), while lower forebay levels ($h_1, h_2$) are measured and regulated within soft box bounds $[h_{\min}, h_{\max}]$. Energy arbitrage is performed by purchasing electricity during low-price periods to pump water upward ($F_1, F_2$) and selling turbine generation ($\propto q_1 + q_2$) during high-price periods.}
+\label{fig:hydropower_empc}
+\end{figure}
+
 The station buys electricity to pump water into the four tanks and sells
 electricity when water leaves the lower tanks through turbines. The control
 objective for economic MPC (EMPC) is the operating bill in DKK. A charge on excursions outside a
