@@ -300,3 +300,42 @@ the pump-to-level dynamics. The identified model approximates the noisy
 dominant dynamics. For smaller steps, the deterministic finite-step
 gains approach the analytical gains, although weaker excitation makes
 identification more sensitive to noise.
+
+
+
+\section{Discrete time state space models}\label{sec:5_4}
+
+The continuous time linear state space model that was obtained in section \ref{sec:5_1} was discretized using the zero order hold method (ZOH). The chosen sampling time was set at $T_s = 4$s. Under the ZOH assumption, the pump inputs and disturbance flows remain constant over each sampling interval. The resulting discrete-time system is found as :
+
+\begin{equation}
+    X_{k+1} = {A}_dX_k + {B}_dU_k + {E}_dD_k
+\end{equation}
+
+The discrete-time matrices were computed using the matrix ... already calculated in section 6.1?
+
+
+\section{Markov parameters}
+
+The Markov parameters of the linearized four tank model were calculated using the discrete time state space matrices found in section \ref{sec:5_4}. Since the system has no direct feedthrough, the Markov parameters were given by:
+
+\begin{equation}
+    H_0 = 0, \qquad H_k = CA^{k-1}B, \qquad k\geq1
+\end{equation}
+
+The Markov parameters describe the discrete time impulse response from the two pump inputs to the measured water levels. Unlike the  Markov parameters derived in section \ref{sec:4_6} which were derived from the identified transfer function model, the parameters in this section were calculated from the physically derived linearized model. The two sets of Markov parameters can therefore be compared to evaluate the difference in their predicted dynamics. The Markov parameters were calculated for 60 matrices to correspond to the Markov parameters found in section \ref{sec:4_6}. To evaluate the agreement between the models, the coefficients are compared visually in figure .. for all four input and output channels. A numerical comparison can also be performed using the root means square error (RMSE) between the corresponding Markov coefficients.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.2\linewidth]{figures/5.5_markov.jpg}
+    \caption{Markov Parameters}
+    \label{fig:placeholder}
+\end{figure}
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.2\linewidth]{figures/5.5_comparison.jpg}
+    \caption{Markov Parameter comparison}
+    \label{fig:placeholder}
+\end{figure}
+
