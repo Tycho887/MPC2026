@@ -22,33 +22,24 @@
 \label{chap:problem2}
 
 \section{Mass balances and level measurements}
-
-For a tank of uniform area $A_i$ containing mass $m_i$, the water level
-and volumetric discharge through outlet area $a_i$ follow from constant
-density $\rho$ and Torricelli's law,
+For a tank of uniform area $A_i$ containing mass $m_i$, the water level and volumetric discharge through outlet area $a_i$ follow from constant density $\rho$ and Torricelli's law,
 \begin{equation}
  h_i=\frac{m_i}{\rho A_i},\qquad q_i=a_i\sqrt{2g h_i},\qquad i=1,\ldots,4.
  \label{eq:p2-torricelli}
 \end{equation}
-Pump 1 sends the fraction $\gamma_1$ to tank 1 and the remainder to tank 4.
-Pump 2 sends $\gamma_2$ to tank 2 and the remainder to tank 3. Tank 3
-drains into tank 1 and tank 4 into tank 2. For the signals in
-Table~\ref{tab:p1-signals} and $q=(q_1,q_2,q_3,q_4)^T$, conservation of
-mass gives the four balances in one equation,
+Pump 1 sends the fraction $\gamma_1$ to tank 1 and the remainder to tank 4. Pump 2 sends $\gamma_2$ to tank 2 and the remainder to tank 3. Tank 3 drains into tank 1 and tank 4 into tank 2. For the signals in Table~\ref{tab:p1-signals} and $q=(q_1,q_2,q_3,q_4)^T$, conservation of mass gives the four balances in one equation:
 \begin{equation}
  \dot x=f(x,u,d,p)=\rho\bigl(Qq(x,p)+Uu+Dd\bigr),
  \label{eq:p2-drift}
 \end{equation}
-where $p$ collects the physical constants. The columns of $Q$, $U$ and $D$
-route the outlet, pump and disturbance flows, respectively,
+Here $p$ represents the physical parameters of the system. The columns of, $Q$ describe the outlet flows, $U$ describe the pump flows and $D$ the disturbance flows.
 \begin{equation}
- Q=\begin{bmatrix}-1&0&1&0\\0&-1&0&1\\0&0&-1&0\\0&0&0&-1\end{bmatrix},
+Q=\begin{bmatrix}-1&0&1&0\\0&-1&0&1\\0&0&-1&0\\0&0&0&-1\end{bmatrix},
  \quad U=\begin{bmatrix}\gamma_1&0\\0&\gamma_2\\0&1-\gamma_2\\1-\gamma_1&0\end{bmatrix},
  \quad D=\begin{bmatrix}0&0\\0&0\\1&0\\0&1\end{bmatrix}.
  \label{eq:p2-routing}
 \end{equation}
-For example, the first row gives $\dot m_1=\rho(\gamma_1F_1+q_3-q_1)$.
-The lower-tank sensors measure the controlled levels. In the deterministic model,
+For example, the first row gives $\dot m_1=\rho(\gamma_1F_1+q_3-q_1)$. The lower-tank sensors measure the controlled levels. In the deterministic model,
 \begin{equation}
  y=g(x,p)=Cx,\qquad z=h(x,p)=Cx,\qquad
  C=\begin{bmatrix}(\rho A_1)^{-1}&0&0&0\\0&(\rho A_2)^{-1}&0&0\end{bmatrix}.

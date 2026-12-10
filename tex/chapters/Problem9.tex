@@ -18,50 +18,57 @@
 
 \section{Hard pump bounds}
 
-Use the prediction and cost of \eqref{eq:p8-prediction}--\eqref{eq:p8-objective}.
-The pump limits apply componentwise to every planned command. With
-$u_{\min}$ and $u_{\max}$ expressed relative to the nominal pump flows, the
-control problem becomes
+Use the prediction and cost of \eqref{eq:p8-prediction}--\eqref{eq:p8-objective}. The pump limits apply componentwise to every planned command. With $u_{\min}$ and $u_{\max}$ expressed relative to the nominal pump flows, the control problem becomes
+
+
 \begin{equation}
- \min_U J(U)
- \quad\text{subject to}\quad
- \mathbf 1_N\otimes u_{\min}\ \le U\le\ \mathbf 1_N\otimes u_{\max}.
- \label{eq:p9-bounds}
+     \min_U J(U) \quad\text{subject to}\quad \mathbf 1_N\otimes u_{\min}\ \le U\le\ \mathbf 1_N\otimes u_{\max}.
+     \label{eq:p9-bounds}
 \end{equation}
-An interior optimum satisfies the unconstrained stationarity condition.
-At an active bound its multiplier also enters that condition
-\citep[Ch.~16]{Nocedal:Wright:2006}. Which bounds are active can change
-with the level estimate, reference and previous command.
 
-\texttt{InputConstraints} adds these bounds to the regulator of
-Chapter~\ref{chap:problem8}. The regulator reuses the scaled Hessian,
-updates $g_k$ in \eqref{eq:p8-qp}, and calls the active-set solver DAQP
-to find the bounded plan. Substituting that plan in \eqref{eq:p8-prediction}
-gives the predicted levels.
+Without bounds, equation \ref{eq:p8-qp} is solved as a fixed linear feedback in the state estimate, the reference and the previous input, which can be computed offline. With the bounds in \ref{eq:p9-bounds}, the solution must instead be computed by a convex QP model at every sample. The optimality conditions will then contain a multiplier for each bound, which is nonzero only when the bound is active \citep[Ch.~16]{Nocedal:Wright:2006}, and which bounds are active depends on the level estimate, reference and previous command. The solution is no longer linear and the QP must be solved online at every sample
 
-\clearpage
+\texttt{InputConstraints} adds the bounds to the regulator of Chapter \ref{chap:problem8} as box constraints on $U$. The Hessian is unchanged and scaled once; at each sample only $g_k$ is updated, and the active-set solver DAQP returns the bounded plan. Substituting it in equatiom \ref{eq:p8-prediction} gives the predicted levels.
+
+% An interior optimum satisfies the unconstrained stationarity condition. At an active bound its multiplier also enters that condition \citep[Ch.~16]{Nocedal:Wright:2006}. Which bounds are active can change with the level estimate, reference and previous command.
+
+% \texttt{InputConstraints} adds these bounds to the regulator of Chapter~\ref{chap:problem8}. The regulator reuses the scaled Hessian, updates $g_k$ in \eqref{eq:p8-qp}, and calls the active-set solver DAQP to find the bounded plan. Substituting that plan in \eqref{eq:p8-prediction} gives the predicted levels.
+
+
 \section{Single-horizon prediction}
 
-Repeat the experiment in Table~\ref{tab:p8-design} for the same four
-designs with the additional pump bounds in Table~\ref{tab:p9-bounds}.
-Adding the nominal flows in Table~\ref{tab:p2-settings} converts these
-deviations to absolute pump flows.
+Repeat the experiment in Table~\ref{tab:p8-design} for the same four designs with the additional pump bounds in Table~\ref{tab:p9-bounds}. Adding the nominal flows in Table~\ref{tab:p2-settings} converts these deviations to absolute pump flows.
+
+The experiment of Table \ref{tab:p8-design} is repeated for the same four designs and the same reference step, but now including the bounds in Table \ref{tab:p9-bounds}. Adding the nominal flows in Table \ref{tab:p2-settings} converts these deviations to absolute pump flows. Only the bounds differ from Chapter \ref{chap:problem8}, meaning that any change in prediction is caused by constraints.
 
 \begin{table}[H]\centering
-\caption{Bounds on pump-flow deviations, in pump order.}
-\label{tab:p9-bounds}
-\begin{tabular}{@{}ll@{}}\toprule
-Quantity & Value (cm$^3$/s) \\ \midrule
-Lower bounds $u_{\min}$ & $(\ExpValue{problem_9.u_min})$ \\
-Upper bounds $u_{\max}$ & $(\ExpValue{problem_9.u_max})$ \\ \bottomrule
-\end{tabular}
+    \caption{Bounds on pump-flow deviations, in pump order.}
+    \label{tab:p9-bounds}
+    \begin{tabular}{@{}ll@{}}\toprule
+        Quantity & Value (cm$^3$/s) \\ \midrule
+        Lower bounds $u_{\min}$ & $(\ExpValue{problem_9.u_min})$ \\
+        Upper bounds $u_{\max}$ & $(\ExpValue{problem_9.u_max})$ \\ \bottomrule
+    \end{tabular}
 \end{table}
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem09/input_constrained_mpc.pdf}
-\caption{Predicted levels and reference (left) and planned pump flows (right),
-in deviations from equilibrium. Dotted horizontal lines mark the pump bounds.}
-\label{fig:p9-prediction}
+    \includegraphics[width=\linewidth]{tex/chapters/results/problem09/input_constrained_mpc.pdf}
+    \caption{Predicted levels and reference (left) and planned pump flows (right), in deviations from equilibrium. Dotted horizontal lines mark the pump bounds.}
+    \label{fig:p9-prediction}
 \end{figure}
 
+Figure \ref{fig:p9-prediction} shows that $\Delta F_1$ reaches its upper bound for the models without bias, and that one pump in each model ends at its lower bound for either $\Delta F_1$ or $\Delta F_2$. The predicted level still reaches the reference, while all four models give almost identical level predictions with different pump plans.
+
 \section{Discussion}
+
+\paragraph{Active Bounds}
+
+In Figure \ref{fig:p9-prediction}, the upper bound on $\Delta F_1$ is active from around 15 to 40 s for the two models without bias, while the ones with bias stay slightly below it. The levels start rising before the step at $t = 25s$ as there is a reference preview, and both then reach the references by the end of the horizon without significant overshoot. At the end of the horizon the lower bound is met for one pump in each model, for the ones without bias in $\Delta F_1$ and for the ones with bias in $\Delta F_2$. The four models therefore predict almost identical levels using different pump allocations, since only the levels are penalized and the bias estimate changes the free response $b_k$
+
+\paragraph{Constrained vs. clipping}
+
+The bounded plan is the solution for the full QP and not the unconstrained model from Chapter \ref{chap:problem8} clipped at the bounds. The whole horizon is therefore optimized once, and the constraint at one step is taken into account in all other planned moves.
+
+\paragraph{Feasibility and cost}
+
+Since the bound only act on the inputs, the full QP is feasible whenever $u_{\min} \le u_{\max}$. The cost is then that the solution can no longer be precomputed as a linear feedback, and a QP is solved at every sample. Output limits are not included as they could make the problem infeasible if imposed as hard constraints together with the pump bounds, which motivates the soft output constraints of Chapter \ref{chap:problem10}.

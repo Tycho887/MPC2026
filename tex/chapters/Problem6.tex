@@ -1,123 +1,114 @@
 \chapter{State Estimation for the Discrete-Time Linear System}
+\label{chap:problem6}
 
 \section{Discrete models for the estimator}
 \label{sec:6_1}
 
-Write $x,u,y,z$ in deviations from the nominal equilibrium. At the sample
-interval of Table~\ref{tab:p2-settings}, both models have the form
+Write $x,u,y,z$ in deviations from the nominal equilibrium. At the sample interval of Table~\ref{tab:p2-settings}, both models have the form
+
 \begin{align}
- x_{k+1}&=A_d x_k+B_d u_k+w_k, & w_k&\sim\mathcal N(0,Q_x), \label{eq:ss-state}\\
- y_k&=Cx_k+v_k, & v_k&\sim\mathcal N(0,R_{vv}), \label{eq:ss-meas}\\
- z_k&=Cx_k. &&\label{eq:ss-out}
+     x_{k+1}&=A_d x_k+B_d u_k+w_k, & w_k&\sim\mathcal N(0,Q_x), \label{eq:ss-state}\\
+     y_k&=Cx_k+v_k, & v_k&\sim\mathcal N(0,R_{vv}), \label{eq:ss-meas}\\
+     z_k&=Cx_k. &&\label{eq:ss-out}
 \end{align}
+
 The process and sensor noise sequences are white and mutually independent.
 
-For the analytical design, $x$ contains the four mass deviations.
-Chapter~\ref{chap:problem5} gives its sampled matrices and the choices
-$Q_x=0$, $Q_{\mathrm{held}}$ and $Q_{\mathrm{SDE}}$ in \eqref{eq:p5-cov}.
-The two stochastic cases are used for filter evaluation.
+For the analytical design, $x$ contains the four mass deviations. Chapter~\ref{chap:problem5} gives its sampled matrices and the choices $Q_x=0$, $Q_{\mathrm{held}}$ and $Q_{\mathrm{SDE}}$ in \eqref{eq:p5-cov}. The two stochastic cases are used for filter evaluation.
 
-Realizing each direct channel with one state and each cross channel with two
-gives six states for \eqref{eq:p4-identified}. A fitted cross channel
-$b/(s^2+a_1s+a_2)$ has the observer-form realization
-\[
- A_{ij}=\begin{bmatrix}-a_1&1\\-a_2&0\end{bmatrix},\qquad
- B_{ij}=\begin{bmatrix}0\\b\end{bmatrix},\qquad C_{ij}=[1\;0].
-\]
-Each pump drives its two blocks and each measured level sums its two
-channel outputs. To infer the external inflow paths that the pump tests
-leave undetermined, use the routing in \eqref{eq:p2-routing}. Each external
-inflow enters an upper tank in full. Dividing out the pump splits gives
-$\widehat G_{12}/(1-\gamma_2)$ from $F_3$ to $h_1$ and
-$\widehat G_{21}/(1-\gamma_1)$ from $F_4$ to $h_2$. Using the corresponding
-disturbance columns as $E_c$ gives $A_d,B_d,E_d$ by \eqref{eq:p5-zoh}.
-For held noise use the first covariance in \eqref{eq:p5-cov}. For SDE
-noise use the second with $\Sigma=E_c\operatorname{diag}(s_3,s_4)$.
-This expresses the process uncertainty in the fitted model's own coordinates.
+Realizing each direct channel with one state and each cross channel with two gives six states for \eqref{eq:p4-identified}. A fitted cross channel $b/(s^2+a_1s+a_2)$ has the observer-form realization
+
+\begin{align}
+    A_{ij}=\begin{bmatrix}-a_1&1\\-a_2&0\end{bmatrix},\qquad
+    B_{ij}=\begin{bmatrix}0\\b\end{bmatrix},\qquad C_{ij}=[1\;0].
+\end{align}
+
+
+Each pump drives its two blocks and each measured level sums its two channel outputs. To infer the external inflow paths that the pump tests leave undetermined, use the routing in \eqref{eq:p2-routing}. Each external inflow enters an upper tank in full. Dividing out the pump splits gives $\widehat G_{12}/(1-\gamma_2)$ from $F_3$ to $h_1$ and $\widehat G_{21}/(1-\gamma_1)$ from $F_4$ to $h_2$. Using the corresponding disturbance columns as $E_c$ gives $A_d,B_d,E_d$ by \eqref{eq:p5-zoh}. For held noise use the first covariance in \eqref{eq:p5-cov}. For SDE noise use the second with $\Sigma=E_c\operatorname{diag}(s_3,s_4)$. This expresses the process uncertainty in the fitted model's own coordinates.
+
+
 
 \section{Dynamic and static Kalman filters}
 \label{sec:6_2}
 
-Let $(\hat x_k^-,P_k^-)$ denote the prediction before using $y_k$, and
-$(\hat x_k^+,P_k^+)$ the corrected estimate. Starting with zero mean
-deviation and the prior variances from Table~\ref{tab:p6-settings}, the
-dynamic filter first corrects its prediction using the innovation $e_k$,
+Let $(\hat x_k^-,P_k^-)$ denote the prediction before using $y_k$, and $(\hat x_k^+,P_k^+)$ the corrected estimate. Starting with zero mean deviation and the prior variances from Table~\ref{tab:p6-settings}, the dynamic filter first corrects its prediction using the innovation $e_k$,
+
 \begin{align*}
- e_k&=y_k-C\hat x_k^-, & S_k&=CP_k^-C^T+R_{vv}, & K_k&=P_k^-C^T S_k^{-1},\\
- \hat x_k^+&=\hat x_k^-+K_k e_k, & P_k^+&=P_k^- -K_k S_k K_k^T .
+     e_k&=y_k-C\hat x_k^-, & S_k&=CP_k^-C^T+R_{vv}, & K_k&=P_k^-C^T S_k^{-1},\\
+     \hat x_k^+&=\hat x_k^-+K_k e_k, & P_k^+&=P_k^- -K_k S_k K_k^T .
 \end{align*}
+
 It then predicts the next state and covariance using the known pump input,
-\[
- \hat x_{k+1}^-=A_d\hat x_k^++B_d u_k,\qquad
- P_{k+1}^-=A_dP_k^+A_d^T+Q_x.
-\]
-The static filter takes $P^-$ at the stabilizing fixed point of this
-recursion (the discrete algebraic Riccati equation) and uses its constant
-measurement gain $K$ from the first sample. The state update and prediction
-are identical for both designs. Their gains differ during initialization
-and converge when the covariance recursion settles.
+
+\begin{align}
+    \hat x_{k+1}^-=A_d\hat x_k^++B_d u_k,\qquad
+    P_{k+1}^-=A_dP_k^+A_d^T+Q_x.
+\end{align}
+
+The static filter takes $P^-$ at the stabilizing fixed point of this recursion (the discrete algebraic Riccati equation) and uses its constant measurement gain $K$ from the first sample. The state update and prediction are identical for both designs. Their gains differ during initialization and converge when the covariance recursion settles.
+
+
 
 \section{Persistent inflow changes}
 
-The ordinary filter assumes that each flow deviation has zero mean. A
-lasting step therefore produces a systematic one-step prediction error.
-Introduce two inflow biases $b_k$ that follow a random walk
-$b_{k+1}=b_k+\xi_k$. The mean bias persists between samples and enters
-the plant through the discrete inflow matrix $E_d$. For augmented state
-$(x_k^T,b_k^T)^T$, use
+The ordinary filter assumes that each flow deviation has zero mean. A lasting step therefore produces a systematic one-step prediction error. Introduce two inflow biases $b_k$ that follow a random walk $b_{k+1}=b_k+\xi_k$. The mean bias persists between samples and enters the plant through the discrete inflow matrix $E_d$. For augmented state $(x_k^T,b_k^T)^T$, use
+
 \begin{equation}
- A_a=\begin{bmatrix}A_d&E_d\\0&I_2\end{bmatrix},\quad
- B_a=\begin{bmatrix}B_d\\0\end{bmatrix},\quad
- C_a=[C\;0],\quad Q_a=\operatorname{diag}(Q_x,\sigma_b^2 I_2),
+     A_a=\begin{bmatrix}A_d&E_d\\0&I_2\end{bmatrix},\quad
+     B_a=\begin{bmatrix}B_d\\0\end{bmatrix},\quad
+     C_a=[C\;0],\quad Q_a=\operatorname{diag}(Q_x,\sigma_b^2 I_2),
 \end{equation}
-where $\sigma_b$ is the per-sample random-walk standard deviation.
-Both filters can now estimate a constant increment from the level
-innovations. For these stable plant models the added unit modes are
-observable if $C(I-A_d)^{-1}E_d$ has full column rank. Each inferred
-inflow has a nonzero steady gain to a different lower tank, satisfying
-this condition for both designs.
+
+where $\sigma_b$ is the per-sample random-walk standard deviation. Both filters can now estimate a constant increment from the level innovations. For these stable plant models the added unit modes are observable if $C(I-A_d)^{-1}E_d$ has full column rank. Each inferred inflow has a nonzero steady gain to a different lower tank, satisfying this condition for both designs.
+
+
 
 \section{Filter experiments}
 
-For each noise model, the analytical and identified filters process the
-same measurements from the linear plant, then the same measurements
-from the nonlinear plant. Each plant is run once with nominal mean inflows
-and once with the persistent steps in Table~\ref{tab:p6-settings}.
+For each noise model, the analytical and identified filters process the same measurements from the linear plant, then the same measurements from the nonlinear plant. Each plant is run once with nominal mean inflows and once with the persistent steps in Table~\ref{tab:p6-settings}.
 
 \begin{table}[htbp]\centering
-\caption{Filter priors and disturbance-step settings. The process and sensor amplitudes are in Table~\ref{tab:p2-settings}.}\label{tab:p6-settings}
-\begin{tabular}{lr}
-Parameter & Value \\\hline
-Inflow bias event times (s) & \ExpValue{problem_6.bias_times} \\
-Inflow bias increments (cm$^3$/s) & \ExpValue{problem_6.bias_steps} \\
-Bias random-walk SD per sample (cm$^3$/s) & \ExpValue{problem_6.bias_walk_sd} \\
-Initial mass SD (g) & \ExpValue{problem_6.mass_prior_sd} \\
-Initial identified-state SD & \ExpValue{problem_6.identified_prior_sd} \\
-Initial inflow bias SD (cm$^3$/s) & \ExpValue{problem_6.bias_prior_sd} \\
-Final bias window (s) & \ExpValue{problem_6.bias_window} \\
-\end{tabular}
+    \caption{Filter priors and disturbance-step settings. The process and sensor amplitudes are in Table~\ref{tab:p2-settings}.}\label{tab:p6-settings}
+    \begin{tabular}{lr}
+        Parameter & Value \\\hline
+        Inflow bias event times (s) & \ExpValue{problem_6.bias_times} \\
+        Inflow bias increments (cm$^3$/s) & \ExpValue{problem_6.bias_steps} \\
+        Bias random-walk SD per sample (cm$^3$/s) & \ExpValue{problem_6.bias_walk_sd} \\
+        Initial mass SD (g) & \ExpValue{problem_6.mass_prior_sd} \\
+        Initial identified-state SD & \ExpValue{problem_6.identified_prior_sd} \\
+        Initial inflow bias SD (cm$^3$/s) & \ExpValue{problem_6.bias_prior_sd} \\
+        Final bias window (s) & \ExpValue{problem_6.bias_window} \\
+    \end{tabular}
 \end{table}
-Without steps, both filters track the linear plant well when its analytical
-model is used (Table~\ref{tab:p6-results}). The identified design has larger
-errors on the linear SDE plant, but gives smaller errors for both levels on
-the nonlinear SDE record. The fitted and analytical models approximate the
-plant at different operating conditions, as seen in Table~\ref{tab:p5-gains}.
-For a given design the static and dynamic filters give similar whole-run
-RMSEs and agree to the reported precision on the final-window bias.
 
-On the nonlinear held-inflow plant, the ordinary analytical filter
-underpredicts tank 1 by 1.61~cm and overpredicts tank 2 by 0.86~cm on
-average over the final window. Figure~\ref{fig:p6-filters} shows the two
-bias estimates adapting after the inflow steps. With augmentation the
-corresponding errors fall to 0.11~cm and less than 0.01~cm. The same
-reduction in bias magnitude occurs for both levels on every test record.
+Without steps, both filters track the linear plant well when its analytical model is used (Table~\ref{tab:p6-results}). The identified design has larger errors on the linear SDE plant, but gives smaller errors for both levels on the nonlinear SDE record. The fitted and analytical models approximate the plant at different operating conditions, as seen in Table~\ref{tab:p5-gains}. For a given design the static and dynamic filters give similar whole-run RMSEs and agree to the reported precision on the final-window bias.
 
-\begin{table}[htbp]\centering
-\caption{Pairs give lower-tank 1 and 2 errors in cm. RMSE uses filtered levels without disturbance steps. Bias is the final-window mean one-step prediction minus truth after the steps, for the ordinary and augmented filters.}\label{tab:p6-results}
-\small\setlength{\tabcolsep}{3pt}
-\input{tex/chapters/results/problem06/table}
+\begin{table}[H]\centering
+    \caption{Pairs give lower-tank 1 and 2 errors in cm. RMSE uses filtered levels without disturbance steps. Bias is the final-window mean one-step prediction minus truth after the steps, for the ordinary and augmented filters.}\label{tab:p6-results}
+    \small\setlength{\tabcolsep}{3pt}
+    \input{tex/chapters/results/problem06/table}
 \end{table}
-\begin{figure}[!htbp]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem06/filter_comparison.pdf}
-\caption{One-step level predictions and estimated inflow biases on the nonlinear held-disturbance plant with the analytical filter design.}\label{fig:p6-filters}
+
+On the nonlinear held-inflow plant, the ordinary analytical filter underpredicts tank 1 by 1.61~cm and overpredicts tank 2 by 0.86~cm on average over the final window. Figure~\ref{fig:p6-filters} shows the two bias estimates adapting after the inflow steps. With augmentation the corresponding errors fall to 0.11~cm and less than 0.01~cm. The same reduction in bias magnitude occurs for both levels on every test record.
+
+\begin{figure}[H]\centering
+    \includegraphics[width=\linewidth]{tex/chapters/results/problem06/filter_comparison.pdf}
+    \caption{One-step level predictions and estimated inflow biases on the nonlinear held-disturbance plant with the analytical filter design.}\label{fig:p6-filters}
 \end{figure}
+
+
+
+\section{Discussion}
+
+\paragraph{Disturbance models}
+
+There are three disturbance models used where the ordinary filters treat the unmeasured inflows as zero-mean noise, either held over each sample or as an SDE, with the covariances form Chapter \ref{chap:problem5}. Since this describes the random fluctuations but not the lasting change, the ordinary filter keeps a constant prediction error after the inflows of around $-1.5$ cm for $h_1$ and around $+1$ cm for $h_2$ (see Figure \ref{fig:p6-filters}). In contrast, the augmented filters add a random walk bias for each of the inflows. This leads to the bias estimate then following the steps closely and the levels offset nearly vanish.
+
+\paragraph{Static vs. Dynamic}
+
+On the other hand, the static and dynamic filters only differ slightly in the start until the covariance of the dynamic filter has converged to its stationary value. After this, the two filters give the same bias estimate.
+
+\paragraph{Linear and nonlinear plants}
+
+On the linear plant each design matches its own model, while on the nonlinear plant both are approximations, so all errors are larger there. Compared with each other, the identified design has larger errors than the analytical one on the linear SDE plant but smaller errors on the nonlinear SDE plant (Table~\ref{tab:p6-results}).
+

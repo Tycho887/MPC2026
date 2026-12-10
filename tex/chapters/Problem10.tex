@@ -18,13 +18,9 @@ In this problem, the MPC controller is extended to include both input constraint
 
 \section{Level bounds and slack penalties}
 
-A pump command changes a tank level only as water enters or leaves the tank.
-If the entire set of levels reachable at a prediction step lies outside a
-required band, imposing both that band and the hard pump bounds in
-\eqref{eq:p9-bounds} makes the problem infeasible. Allow a lower slack
-$s_j\ge0$ and an upper slack $t_j\ge0$ for the two levels at each step $j$.
-With $z_j$ denoting block $j$ of the prediction in \eqref{eq:p8-prediction},
-the regulator minimizes
+A pump command changes a tank level only as water enters or leaves the tank. If the entire set of levels reachable at a prediction step lies outside a required band, imposing both that band and the hard pump bounds in \eqref{eq:p9-bounds} makes the problem infeasible. Allow a lower slack $s_j\ge0$ and an upper slack $t_j\ge0$ for the two levels at each step $j$. With $z_j$ denoting block $j$ of the prediction in \eqref{eq:p8-prediction}, the regulator minimizes
+
+
 \begin{align}
  J_{\mathrm{soft}}
  &=J(U)+\sum_{j=1}^N\left[
@@ -32,22 +28,15 @@ the regulator minimizes
    \right], \label{eq:p10-soft}\\
  z_{\min}-s_j &\le z_j\le z_{\max}+t_j,\qquad j=1,\ldots,N, \nonumber
 \end{align}
-subject also to the pump bounds. The per-tank weights $\alpha$ set the
-linear cost per centimetre of violation. The diagonal factor $W_s$ sets
-how quickly the marginal cost increases with the size of the violation.
-Both sides of the band use the same weights.
 
-\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9}
-quadratic program with the nonnegative slacks and the two level
-inequalities. The regulator updates the level bounds using $b_k$ and calls
-the same online solver for the pump plan and slacks.
+subject also to the pump bounds. The per-tank weights $\alpha$ set the linear cost per centimetre of violation. The diagonal factor $W_s$ sets how quickly the marginal cost increases with the size of the violation. Both sides of the band use the same weights.
 
-\clearpage
+\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9} quadratic program with the nonnegative slacks and the two level inequalities. The regulator updates the level bounds using $b_k$ and calls the same online solver for the pump plan and slacks.
+
+
 \section{Single-horizon prediction}
 
-Use the model estimates, preview and weights of Table~\ref{tab:p8-design}
-and the pump bounds of Table~\ref{tab:p9-bounds}. The level band in
-Table~\ref{tab:p10-band} is fixed relative to equilibrium throughout the horizon.
+Use the model estimates, preview and weights of Table~\ref{tab:p8-design} and the pump bounds of Table~\ref{tab:p9-bounds}. The prediction starts at equilibrium, and the reference steps at 25 s, means that the levels needs to move into and through the band within one horizon. The level band in Table~\ref{tab:p10-band} is fixed relative to equilibrium throughout the horizon. It lies above the reference before the step and below the $\Delta h_1$ after it. As a result, both slacks are tested in a single horizon. This design is computed for the analytical model in Chapter \ref{chap:problem5} and the identified model in Chapter \ref{chap:problem4}, both with and wthout bias estimate.
 
 \begin{table}[H]\centering
 \caption{Soft level bounds and slack weights, in lower-tank order.}
@@ -62,11 +51,32 @@ Quadratic penalty factor, diagonal of $W_s$ & $(\ExpValue{problem_10.slack_l2})$
 \end{table}
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem10/soft_constrained_mpc.pdf}
-\caption{Predicted levels and reference with the soft band shaded (left),
-and planned pump flows with their hard bounds (right). All quantities are
-deviations from equilibrium.}
-\label{fig:p10-prediction}
+    \includegraphics[width=\linewidth]{tex/chapters/results/problem10/soft_constrained_mpc.pdf}
+    \caption{Predicted levels and reference with the soft band shaded (left), and planned pump flows with their hard bounds (right). All quantities are deviations from equilibrium.}
+    \label{fig:p10-prediction}
 \end{figure}
 
+Figure \ref{fig:p10-prediction} shows how the levels lies below the band at the start of the horizon before settling either inside or slightly above it after the step. In addition, the pump plan reached both its upper and lower bounds for $\Delta F_1$, while $\Delta F_2$ reaches its its lower bound and slightly under its upper bound. All four model variants give close to the same level prediction but with different pump plans.
+
 \section{Discussion}
+
+\paragraph{Feasibility}
+
+The levels can only rise as fast as the pumps fill the tanks. Both levels start at 1 cm below the band (Figure \ref{fig:p10-prediction}, but even with both pumps at full flow from the first sample, the levels rise by at most 0.38-0.41 cm ($\Delta h_1$) and 0.46 cm ($\Delta h_2$) in one sample. The band can therefore not be reached within one sample, and hard level bounds would make the problem infeasible. The implemented lower slack will instead absorb the violation, and the levels enter the band after about 20 s. Since $s$ and $t$ are unbounded, the problem is feasible whenever the pump bounds are upheld.
+
+\paragraph{Reference vs. Band}
+
+After the step, the reference for $\Delta h_1$ lies above the band, so the tracking term pulls the level up while the upper slack penalty tries to push it down. The steady state of the level is then reached where these two balance each other. For $\Delta h_2$, the reference lies at the upper bound, so there is nothing for the slack penalty to punish and the level settles at the band edge. The soft constraint therefore gives more of a priority than a guarantee.
+
+\paragraph{Input Constraints}
+
+Since the pump bounds are physical limits, these are held as hard constraints. The upper bound for $\Delta F_1$ is activated between approximately 15 and 35 s. In addition, one pump ends at its lower bound in either $\Delta F_1$ or $\Delta F_2$ for each variation. The four models predict almost identical levels with different pump allocations as only the levels are penalized and the gains and $b_k$ differ between models.
+
+\paragraph{Choice of slack penalty}
+
+The slack cost contains pure $\ell_1$ and $\ell_2$ penalties, as form Lecture 7. Its linear term penalizes even small violations, while the quadratic term makes large violations increasingly costly. This is opposite to the Huber penalty which would have made the large violations relatively cheap. Choosing sufficiently large weights, the band will then be violated only where the reference or the dynamics force it to. Having a dead zone around the reference also targets robustness to model mismatch instead if an operating band. 
+
+\paragraph{Cost and tuning}
+
+Over a horizon of $N$ sample steps (Table \ref{tab:p8-design}), the regulator of Chapter \ref{chap:problem9} chooses two pump flow per step ($2N$ decision variables). The soft formulation then adds the lower and upper slack for each of the two levels per step, giving  $6N$ variables in total. Only $g$ and the bounds depending on $b_k$ change between samples. The plan equals that of Chapter \ref{chap:problem9} whenever the Chapter \ref{chap:problem9} plan already keeps the levels inside the band, and since the slacks are unbounded a plan is returned even when the band cannot be met.
+

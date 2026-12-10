@@ -12,96 +12,96 @@
 \chapter{Nonlinear Simulation -- Step Responses}
 \label{chap:problem4}
 
-Each experiment steps one pump and holds the other at the operating point
-of Table~\ref{tab:p2-equilibrium}. The step occurs at the first pump event
-from Table~\ref{tab:p2-settings}, leaving the rest of the record for
-settling. Table~\ref{tab:p4-settings} scales that chapter's pump increment,
-SDE diffusion and sensor noise to obtain the three amplitudes and three
-noise levels.
+Each experiment steps one pump and holds the other at the operating point of Table \ref{tab:p2-equilibrium}. The step occurs at the first pump event from Table \ref{tab:p2-settings}, leaving the rest of the record for settling. Table \ref{tab:p4-settings} scales that chapter's pump increment, SDE diffusion and sensor noise to obtain the three amplitudes and three noise levels.
 
-\begin{table}[htbp]\centering
-\caption{Isolated step experiments relative to the shared settings.}\label{tab:p4-settings}
-\begin{tabular}{lr}
-Parameter & Value \\\hline
-Multipliers of the Problem 2 pump step & \ExpValue{problem_4.step_scales} \\
-Multipliers of both stochastic amplitudes & \ExpValue{problem_4.noise_scales} \\
-Pump step used for fitting (\%) & \ExpValue{fit.percent} \\
-Noise multiplier used for fitting & \ExpValue{fit.noise} \\
-Pre-step baseline window (s) & \ExpValue{problem_4.baseline_window} \\
-\end{tabular}
+\begin{table}[H]\centering
+    \caption{Isolated step experiments relative to the shared settings.}\label{tab:p4-settings}
+    \begin{tabular}{lr}
+        Parameter & Value \\\hline
+        Multipliers of the Problem 2 pump step & \ExpValue{problem_4.step_scales} \\
+        Multipliers of both stochastic amplitudes & \ExpValue{problem_4.noise_scales} \\
+        Pump step used for fitting (\%) & \ExpValue{fit.percent} \\
+        Noise multiplier used for fitting & \ExpValue{fit.noise} \\
+        Pre-step baseline window (s) & \ExpValue{problem_4.baseline_window} \\
+    \end{tabular}
 \end{table}
+
+
 \section{Normalized Step Responses}
+\label{sec:p4-1}
 
-For a step $\Delta F_j$ at $t_s$, subtract the pre-step level and divide by
-the change in flow. For the measured output the baseline $\widehat h_{i,0}$
-is its pre-step sample mean. The corresponding deterministic baseline is
-the equilibrium level $h_{i,s}$,
+For a step $\Delta F_j$ at $t_s$, subtract the pre-step level and divide by the change in flow. For the measured output the baseline $\widehat h_{i,0}$ is its pre-step sample mean. The corresponding deterministic baseline is the equilibrium level $h_{i,s}$,
+
 \begin{equation}
- \widehat S_{ij}(\tau)=\frac{y_i(t_s+\tau)-\widehat h_{i,0}}{\Delta F_j},
- \qquad S_{ij}(\tau)=\frac{h_i(t_s+\tau)-h_{i,s}}{\Delta F_j}.
- \label{eq:p4-normalization}
+     \widehat S_{ij}(\tau)=\frac{y_i(t_s+\tau)-\widehat h_{i,0}}{\Delta F_j},
+     \qquad S_{ij}(\tau)=\frac{h_i(t_s+\tau)-h_{i,s}}{\Delta F_j}.
+     \label{eq:p4-normalization}
 \end{equation}
-For a linear plant the deterministic curves for a given channel would coincide.
-The larger steps in Figure~\ref{fig:p4-normalized} give larger final gains.
-From \eqref{eq:p2-torricelli},
-the equilibrium level is proportional to the square of the outlet flow,
-so the level change per unit flow grows with step amplitude. In the noisy
-records, division by a small $\Delta F_j$ magnifies the scatter, especially
-on the weaker cross paths.
 
-\begin{figure}[!htbp]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem04/normalized.pdf}
-\caption{Normalized lower-tank responses for each pump, amplitude and noise multiplier. The top row uses the deterministic plant.}\label{fig:p4-normalized}
+For a linear plant the deterministic curves for a given channel would coincide. The larger steps in Figure~\ref{fig:p4-normalized} give larger final gains. From equation \ref{eq:p2-torricelli}, the equilibrium level is proportional to the square of the outlet flow, so the level change per unit flow grows with step amplitude. In the noisy records, division by a small $\Delta F_j$ magnifies the scatter, especially on the weaker cross paths.
+
+\begin{figure}[H]\centering
+    \includegraphics[width=\linewidth]{tex/chapters/results/problem04/normalized.pdf}
+    \caption{Normalized lower-tank responses for each pump, amplitude and noise multiplier. The top row uses the deterministic plant.}\label{fig:p4-normalized}
 \end{figure}
+
+It can be observed in the top row of Figure \ref{fig:p4-normalized} that the curves of each channel end at different heights, where the highest belongs to the largest step. Subsequently, in the noisy rows, the smallest step seems to scatter the most.
+
+
 \section{Transfer Function Identification}
 \label{sec:4_4}
 
-For each pump, \texttt{fminsearch} fits the selected noisy record in
-Table~\ref{tab:p4-settings} by minimizing the sum of squared differences between its normalized
-measurements and the model's continuous unit-step response. The flow paths
-in \eqref{eq:p5-analytical-structure} give the channel orders,
+For each pump, \texttt{fminsearch} fits the selected noisy record in Table \ref{tab:p4-settings} by minimizing the sum of squared differences between its normalized measurements and the model's continuous unit-step response. The flow paths in equation \ref{eq:p5-analytical-structure} give the channel orders,
+
 \begin{equation}
  \widehat G_{ii}(s)=\frac{K_{ii}}{1+\tau_{ii}s},\qquad
  \widehat G_{ij}(s)=\frac{K_{ij}}{(1+\tau_{ij,1}s)(1+\tau_{ij,2}s)},\quad i\ne j.
  \label{eq:p4-identified}
 \end{equation}
-Figure~\ref{fig:p4-identification} compares this one fit with the deterministic
-records at all three step sizes. Table~\ref{tab:p4-validation}
-reports the root mean square error (RMSE) in level units, obtained by
-multiplying the normalized error by the flow increment.
 
-Both direct channels fit the middle step most closely. Their errors exceed
-one centimetre for the largest step.
-A useful local identification experiment changes one pump at a time, uses
-a step large enough to resolve the cross response above the sensor noise,
-and records long enough for the slower path to settle.
+Figure \ref{fig:p4-identification} compares this one fit with the deterministic records at all three step sizes. Table~\ref{tab:p4-validation} reports the root mean square error (RMSE) in level units, obtained by multiplying the normalized error by the flow increment. Both direct channels then fit the middle step most closely, where their errors exceed one centimeter for the largest step. In Table \ref{tab:p4-validation}, the fitted gains and time constants can be found.
 
-\begin{table}[htbp]\centering
-\caption{Fitted channel parameters and validation RMSE in order of increasing pump-step amplitude.}\label{tab:p4-validation}
-\input{tex/chapters/results/problem04/table}
+\begin{table}[H]\centering
+    \caption{Fitted channel parameters and validation RMSE in order of increasing pump-step amplitude.}\label{tab:p4-validation}
+    \input{tex/chapters/results/problem04/table}
 \end{table}
-\begin{figure}[!htbp]\centering
-\includegraphics[width=.88\linewidth]{tex/chapters/results/problem04/fit_validation.pdf}
-\caption{Fitted unit-step responses against the separate deterministic records.}\label{fig:p4-identification}
+
+Figure \ref{fig:p4-identification} then displays how the direct channels react immediately, while the cross channels react more slowly as the water first passes through the upper tank.
+
+\begin{figure}[H]\centering
+    \includegraphics[width=.88\linewidth]{tex/chapters/results/problem04/fit_validation.pdf}
+    \caption{Fitted unit-step responses against the separate deterministic records.}
+    \label{fig:p4-identification}
 \end{figure}
+
+
+
 \section{Markov Parameters}
 \label{sec:4_6}
 
-Sample the fitted model using the common $T_s$ and the zero-order-hold map
-in \eqref{eq:p5-zoh}. With sampled realization $(A_d,B_d,C)$ and zero initial
-deviation, the impulse coefficients map each past pump increment to its
-contribution to the current level,
+Sample the fitted model using the common $T_s = \ExpValue{problem_2.Ts}$ s (see Table \ref{tab:p2-settings})  and the zero-order-hold map in equation \ref{eq:p5-zoh}. With sampled realization $(A_d,B_d,C)$ and zero initial deviation, the impulse coefficients map each past pump increment to its contribution to the current level,
+
 \begin{equation}
  H_0=0,\qquad H_\ell=C A_d^{\ell-1}B_d\quad(\ell\ge1),\qquad
  \delta z_k=\sum_{\ell=0}^k H_\ell\,\delta u_{k-\ell}.
  \label{eq:p4-markov}
 \end{equation}
-The strictly proper channels have no instantaneous response.
-Figure~\ref{fig:p4-markov} shows that both direct coefficients peak at the
-first sample after the impulse. The cross coefficients peak later as water
-passes through the upper tank.
 
-\begin{figure}[!htbp]\centering
-\includegraphics[width=.88\linewidth]{tex/chapters/results/problem04/impulse.pdf}
-\caption{The first \ExpValue{problem_5.n_markov} discrete impulse coefficients of each identified channel.}\label{fig:p4-markov}
+The strictly proper channels have no instantaneous response. Figure \ref{fig:p4-markov} shows that both direct coefficients peak at the first sample after the impulse. The cross coefficients peak later as water passes through the upper tank.
+
+\begin{figure}[H]\centering
+    \includegraphics[width=.88\linewidth]{tex/chapters/results/problem04/impulse.pdf}
+    \caption{The first \ExpValue{problem_5.n_markov} discrete impulse coefficients of each identified channel.}\label{fig:p4-markov}
 \end{figure}
+
+In line with the settling times of the step response, it is observed that all coefficients habe nearly decayed after 300 s.
+
+\section{Discussion}
+
+\paragraph{Accuracy}
+
+It can be seen in Figure \ref{fig:p4-identification} that the model fitted to the \ExpValue{fit.percent} \% step with noise multiplier \ExpValue{fit.noise} (see Table \ref{tab:p4-settings}), follows the deterministic model using the same step size closely, while it lies between the smaller and larger steps. Since the normalized gain grows with step size, as described in Section \ref{sec:p4-1}, there is no single linear model that would fit all three steps. The error is therefore largest for the largest step (see Table \ref{tab:p4-validation}). As a result, the model is only accurate for level changes that are similar to the identification experiment.
+
+\paragraph{Requirements for step experiment}
+
+Observing the different step sizes in Figure \ref{fig:p4-normalized}, it can be seen that the step-size is a trade-off. Small step sizes are close to the linear behavior, but very noisy after normalizationm especially on the weakest channel ($F_2 \rightarrow h_1$). On the other hand, large steps are cleaner but but results in a tpp large gain as a result of the nonlinearity. A good experiment would therefore start from steady state, then change one pump at a time using a medium step that lifts the cross channel above the noise. Additionally, it should also record long enough for the slow cross channel to settle.

@@ -1,10 +1,8 @@
 \chapter{Control Structure}
 \label{chap:problem1}
 
-The two pumps regulate the levels of the lower tanks. Each pump splits its
-flow between a lower tank and the opposite upper tank. Water stored in the
-upper tanks therefore affects the controlled levels even though only the
-lower tanks have level sensors.
+Considering the Modified Four Tank System, there are two pumps which regulate the levels of the lower tanks. Each pump splits its flow between a lower tank and the opposite upper tank. Water stored in the
+upper tanks flows into the lower tanks and therefore affects the controlled levels even though only the lower tanks have level sensors. The signals in the Modified Four Tank System can be found in \ref{tab:p1-signals}.
 
 \begin{table}[htbp]\centering
 \caption{Signals in the modified four-tank system.}\label{tab:p1-signals}
@@ -19,12 +17,11 @@ Measurement $y_k$ & Sensor readings of the two levels at $t_k$ (cm) \\
 \end{tabular}
 \end{table}
 
-At sample $k$, the estimator uses the pump command applied over the previous
-interval, $u_{k-1}$, and the new measurement $y_k$ to estimate the four
-masses. The regulator uses this estimate $\hat x_k$ and the desired levels
-$\bar z$ to compute the next pump command $u_k$ (Figure~\ref{fig:Blockdiagran}).
 
-\begin{figure}[htbp]\centering
+In figure \ref{fig:Blockdiagran} the block diagram for the Modified Four Tank System has been drawn. There, at sample $k$, the estimator uses the pump command applied over the previous
+interval, $u_{k-1}$, and the new measurement $y_k$ to estimate the four masses. The regulator then uses this estimate $\hat x_k$ and the desired levels $\bar z$ to compute the next pump command $u_k$.
+
+\begin{figure}[H]\centering
 \includegraphics[width=0.78\linewidth]{figures/BlockDiagram.pdf}
 \caption{State estimator and regulator in the four-tank MPC loop.}
 \label{fig:Blockdiagran}

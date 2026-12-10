@@ -38,20 +38,12 @@
 \chapter{Unconstrained Model Predictive Control}
 \label{chap:problem8}
 
-Linear model predictive control (MPC) uses the two measured tank levels to
-choose the next pump flows. At each sample, the Kalman filter updates the
-state estimate. The regulator predicts the levels over a finite horizon
-and chooses the pump sequence that minimizes a tracking cost. It applies
-the first command. At the next sample a new measurement starts the
-calculation again.
+Linear model predictive control (MPC) uses the two measured tank levels to choose the next pump flows. At each sample, the Kalman filter updates the state estimate. The regulator predicts the levels over a finite horizon and chooses the pump sequence that minimizes a tracking cost. It applies the first command. At the next sample a new measurement starts the calculation again.
 
 \section{Prediction and control law}
 
-Use the discrete model in \eqref{eq:ss-state}--\eqref{eq:ss-out}, with
-states, pump flows, levels and references expressed as deviations from
-equilibrium. Stack the next $N$ pump moves in $U$, starting with $u_{k|k}$,
-and the $N$ predicted level vectors in $Z$, starting with $z_{k+1|k}$.
-Propagating the corrected state estimate $\hat x_k$ gives
+Use the discrete model in \eqref{eq:ss-state}--\eqref{eq:ss-out}, with states, pump flows, levels and references expressed as deviations from equilibrium. Stack the next $N$ pump moves in $U$, starting with $u_{k|k}$, and the $N$ predicted level vectors in $Z$, starting with $z_{k+1|k}$. Propagating the corrected state estimate $\hat x_k$ gives
+
 \begin{equation}
  Z=b_k+\Gamma U,\qquad b_k=\Phi\hat x_k,\qquad
  \Phi_j=CA_d^j,\qquad
@@ -59,70 +51,74 @@ Propagating the corrected state estimate $\hat x_k$ gives
  \quad 1\le i,j\le N .
  \label{eq:p8-prediction}
 \end{equation}
-The shifted observability matrix $\Phi$ gives the response from the present
-state. Each column of $\Gamma$ gives the effect of one pump move on future
-levels through the Markov coefficients of \eqref{eq:p4-markov}.
 
-Let $R$ stack the desired levels at the same prediction times as $Z$.
-Form the successive pump differences as $\Delta U=\Lambda U-I_0u_{k-1}$.
-Here $\Lambda$ is the block first-difference matrix and $I_0$ inserts the
-last applied command in the first block. With
-$Q_i=I_N\otimes(W_i^\top W_i)$ and $\|v\|_Q^2=v^\top Qv$, minimize
+The shifted observability matrix $\Phi$ gives the response from the present state. Each column of $\Gamma$ gives the effect of one pump move on future levels through the Markov coefficients of \eqref{eq:p4-markov}.
+
+Let $R$ stack the desired levels at the same prediction times as $Z$. Form the successive pump differences as $\Delta U=\Lambda U-I_0u_{k-1}$. Here $\Lambda$ is the block first-difference matrix and $I_0$ inserts the last applied command in the first block. With $Q_i=I_N\otimes(W_i^\top W_i)$ and $\|v\|_Q^2=v^\top Qv$, minimize
+
+
 \begin{equation}
- J(U)=\tfrac12\|Z-R\|_{Q_z}^2+
-       \tfrac12\|U\|_{Q_u}^2+
-       \tfrac12\|\Delta U\|_{Q_{\Delta u}}^2 .
- \label{eq:p8-objective}
+     J(U)=\tfrac12\|Z-R\|_{Q_z}^2+
+           \tfrac12\|U\|_{Q_u}^2+
+           \tfrac12\|\Delta U\|_{Q_{\Delta u}}^2 .
+     \label{eq:p8-objective}
 \end{equation}
-The three terms penalize tracking error, deviations from nominal pump
-flows and changes in pump flow. Substituting \eqref{eq:p8-prediction}
-gives the quadratic program of Chapter~\ref{chap:problem7}, with
-\begin{align}
- H &= \Gamma^\top Q_z\Gamma+Q_u+\Lambda^\top Q_{\Delta u}\Lambda, \nonumber\\
- g_k &= \Gamma^\top Q_z(b_k-R)-\Lambda^\top Q_{\Delta u} I_0u_{k-1}.
- \label{eq:p8-qp}
-\end{align}
-Here $Q_u$ is positive definite, so the unconstrained plan is the unique
-solution of $HU^\star=-g_k$.
 
-\paragraph{Implementation.}
-The controller combines a stationary Kalman filter with an
-\texttt{MPCRegulator}. At design time the filter obtains its gain from
-the Riccati equation of Section~\ref{sec:6_2}. The regulator builds
-$\Phi$, $\Gamma$ and $H$, then scales the decision variables by the inverse
-square roots of the Hessian diagonal. It stores a Cholesky factor of the
-scaled Hessian. At each sample the regulator updates $g_k$ and uses two
-triangular solves to obtain the pump plan. It returns the plan, its first
-move and the predicted levels $b_k+\Gamma U^\star$.
+The three terms penalize tracking error, deviations from nominal pump flows and changes in pump flow. Substituting \eqref{eq:p8-prediction} gives the quadratic program of Chapter~\ref{chap:problem7}, with
+
+\begin{align}
+     H &= \Gamma^\top Q_z\Gamma+Q_u+\Lambda^\top Q_{\Delta u}\Lambda, \nonumber\\
+     g_k &= \Gamma^\top Q_z(b_k-R)-\Lambda^\top Q_{\Delta u} I_0u_{k-1}.
+     \label{eq:p8-qp}
+\end{align}
+
+Here $Q_u$ is positive definite, so the unconstrained plan is unique and, as $g_k$ is linear in $\hat x_k$, $R$ and $u_{k-1}$, it is a fixed linear feedback that can be computed offline. Each term of equation \ref{eq:p8-qp} also contributes its own part of $H$ and $g_k$, meaning that further cost terms or constraints can be added without the need of changing the others.
+
+\paragraph{Implementation}
+
+The model is stored in \texttt{NormalForm} and the horizon in \texttt{RegulatorSpec} together with the weights and constraints. Then \texttt{MPCRegulator} builds $\Phi$, $\Gamma$, $\Lambda$ and $H$ and the maps for $g_k$ in a \texttt{QuadraticPtogram}. The \texttt{MPCController} then combines this with the stationary Kalman filter from Section \ref{sec:6_2}.
+
+\paragraph{Precondition}
+
+Before the first solve, the variables are scaled by $d_i=1/\sqrt{H_{ii}}$ so that the scaled Hessian has unit diagonal. Without constraints this is the same as Cholesky factorized once, meaning that each sample only needs an update of $g_k$ and two triangular solves. In contrast, when including DAQP is used instead (Chapter~\ref{chap:problem9}).
+
+% The controller combines a stationary Kalman filter with an \texttt{MPCRegulator}. At design time the filter obtains its gain from the Riccati equation of Section~\ref{sec:6_2}. The regulator builds $\Phi$, $\Gamma$ and $H$, then scales the decision variables by the inverse square roots of the Hessian diagonal. It stores a Cholesky factor of the scaled Hessian. At each sample the regulator updates $g_k$ and uses two triangular solves to obtain the pump plan. It returns the plan, its first move and the predicted levels $b_k+\Gamma U^\star$.
 
 \section{Single-horizon prediction}
 
-Use the identified model of Chapter~\ref{chap:problem4} and the analytical
-model of Chapter~\ref{chap:problem5}, each with the ordinary and
-bias-augmented filters of Chapter~6. All four predictions start at the
-equilibrium levels and nominal pump flows. For the augmented designs,
-initialize the bias at the first inflow change in Table~\ref{tab:p6-settings}
-and hold its predicted mean constant. Each design solves once with preview
-of the first level-reference change from Chapter~\ref{chap:problem3}.
+Use the identified model of Chapter~\ref{chap:problem4} and the analytical model of Chapter~\ref{chap:problem5}, each with the ordinary and bias-augmented filters of Chapter~6. All four predictions start at the equilibrium levels and nominal pump flows. For the augmented designs, initialize the bias at the first inflow change in Table~\ref{tab:p6-settings} and hold its predicted mean constant. Each design solves once with preview of the first level-reference change from Chapter~\ref{chap:problem3}.
 
 \begin{table}[H]\centering
-\caption{Common prediction settings for Chapters~\ref{chap:problem8}--\ref{chap:problem10}.}
-\label{tab:p8-design}
-\begin{tabular}{@{}ll@{}}\toprule
-Quantity & Setting \\ \midrule
-Sampling interval $T_s$ & \ExpValue{problem_2.Ts}~s (Table~\ref{tab:p2-settings}) \\
-Prediction horizon & $N=\ExpValue{problem_8.N}$ samples, duration $NT_s$ \\
-Tracking, pump and move weights
- & Diagonals $(\ExpValue{problem_8.Wz})$, $(\ExpValue{problem_8.Wu})$, $(\ExpValue{problem_8.Wdu})$ \\
-First reference change & Prediction sample $j=\ExpValue{problem_8.preview_step_sample}$ \\ \bottomrule
-\end{tabular}
+    \caption{Common prediction settings for Chapters~\ref{chap:problem8}--\ref{chap:problem10}.}
+    \label{tab:p8-design}
+    \begin{tabular}{@{}ll@{}}\toprule
+        Quantity & Setting \\ \midrule
+        Sampling interval $T_s$ & \ExpValue{problem_2.Ts}~s (Table~\ref{tab:p2-settings}) \\
+        Prediction horizon & $N=\ExpValue{problem_8.N}$ samples, duration $NT_s$ \\
+        Tracking, pump and move weights
+         & Diagonals $(\ExpValue{problem_8.Wz})$, $(\ExpValue{problem_8.Wu})$, $(\ExpValue{problem_8.Wdu})$ \\
+        First reference change & Prediction sample $j=\ExpValue{problem_8.preview_step_sample}$ \\ \bottomrule
+    \end{tabular}
 \end{table}
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem08/unconstrained_mpc.pdf}
-\caption{Predicted lower-tank level deviations and reference (left), and planned
-pump-flow deviations (right). Time is measured from the start of the horizon.}
-\label{fig:p8-prediction}
+    \includegraphics[width=\linewidth]{tex/chapters/results/problem08/unconstrained_mpc.pdf}
+    \caption{Predicted lower-tank level deviations and reference (left), and planned pump-flow deviations (right). Time is measured from the start of the horizon.}
+    \label{fig:p8-prediction}
 \end{figure}
 
+Figure \ref{fig:p8-prediction} shows that all four models bring the levels to the reference with nearly identical predictions, but using significantly different pump plans.
+
 \section{Discussion}
+
+\paragraph{Tracking}
+
+All of the four models are able to reach the reference after about 60 s without any visible overshoot. Since the reference change is known in advance, the levels start to rise before the step at $t = 25s$ (see Figure \ref{fig:p8-prediction} and the whole horizon is optimized at once.
+
+\paragraph{Pump plans}
+
+Even though the pump plans differ, the predicted levels are found to be almost identical. This is a consequence of the cost being dominated by the level tracking error, while the used models are different and, for the ones with the bias estimate, differ in the free response $b_k$. Without the bias estimate, the pump plan asks for $\Delta F_1$ of around 65 $\mathrm{cm}^3/\mathrm{s}$ and ends with a $\Delta F_2$ near -5 $\mathrm{cm}^3/\mathrm{s}$. The unconstrained controller has no knowledge of pump limits, so nothing keeps the planned flows within a permitted range
+
+\paragraph{Computation}
+
+Following the theory, the unconstrained plan is a fixed linear feedback. Meaning that after the one-time factorization, each sample requires only an update of $g_k$ and two triangular solves.

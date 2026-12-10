@@ -7,92 +7,85 @@
 \section{Linearization at the nominal flows}
 \label{sec:5_1}
 
-Write $\delta x=x-x_s$, $\delta u=u-u_s$ and $\delta d=d-d_s$ for deviations
-from the equilibrium of Table~\ref{tab:p2-equilibrium}. Only the outlet
-flows in \eqref{eq:p2-drift} depend on the state. Differentiating
-\eqref{eq:p2-torricelli} gives a time constant for each tank,
+Write $\delta x=x-x_s$, $\delta u=u-u_s$ and $\delta d=d-d_s$ for deviations from the equilibrium of Table~\ref{tab:p2-equilibrium}. Only the outlet flows in \eqref{eq:p2-drift} depend on the state. Differentiating \eqref{eq:p2-torricelli} gives a time constant for each tank,
+
 \begin{equation}
- \rho\left.\frac{\partial q_i}{\partial m_i}\right|_{m_{i,s}}
- =\frac{1}{T_i},\qquad T_i=\frac{A_i}{a_i}\sqrt{\frac{2h_{i,s}}{g}}.
+     \rho\left.\frac{\partial q_i}{\partial m_i}\right|_{m_{i,s}}
+     =\frac{1}{T_i},\qquad T_i=\frac{A_i}{a_i}\sqrt{\frac{2h_{i,s}}{g}}.
 \end{equation}
-With the routing matrices of \eqref{eq:p2-routing} and the level map
-of \eqref{eq:p2-output}, the linearization becomes
+
+With the routing matrices of \eqref{eq:p2-routing} and the level map of \eqref{eq:p2-output}, the linearization becomes
+
 \begin{align}
- A_c&=Q\operatorname{diag}(1/T_1,1/T_2,1/T_3,1/T_4),
- &B_c&=\rho U, &E_c&=\rho D, \label{eq:p5-jacobian}\\
- \delta\dot x&=A_c\delta x+B_c\delta u+E_c\delta d,
- &\delta z&=C\delta x. &&\label{eq:p5-linear}
+     A_c&=Q\operatorname{diag}(1/T_1,1/T_2,1/T_3,1/T_4),
+     &B_c&=\rho U, &E_c&=\rho D, \label{eq:p5-jacobian}\\
+     \delta\dot x&=A_c\delta x+B_c\delta u+E_c\delta d,
+     &\delta z&=C\delta x. &&\label{eq:p5-linear}
 \end{align}
-The deterministic model uses the specified disturbance deviation (zero
-for the nominal experiment) and measures $\delta y=\delta z$. The
-held-inflow model uses $\delta d=\eta_k$ over each sample. For the SDE
-the expansion gives $d\delta x=(A_c\delta x+B_c\delta u)\,dt+\Sigma\,dW$.
-The diffusion is constant, so evaluating the Jacobian changes only the
-drift. Both stochastic models use the sampled sensor in
-\eqref{eq:p2-noisy-sensor}.
+
+The deterministic model uses the specified disturbance deviation (zero for the nominal experiment) and measures $\delta y=\delta z$. The held-inflow model uses $\delta d=\eta_k$ over each sample. For the SDE the expansion gives $d\delta x=(A_c\delta x+B_c\delta u)\,dt+\Sigma\,dW$. The diffusion is constant, so evaluating the Jacobian changes only the drift. Both stochastic models use the sampled sensor in \eqref{eq:p2-noisy-sensor}.
+
+
 
 \section{Transfer functions and sampled models}
 
-For zero initial deviation the Laplace transform of \eqref{eq:p5-linear}
-gives $[G(s)\;G_d(s)]=C(sI-A_c)^{-1}[B_c\;E_c]$. Write
-$L_i(s)=(1+T_i s)^{-1}$ and $k_i=T_i/A_i$. The pump-to-level matrix is
-\begin{equation}
- G(s)=\begin{bmatrix}
- k_1\gamma_1 L_1 & k_1(1-\gamma_2)L_1 L_3\\
- k_2(1-\gamma_1)L_2 L_4 & k_2\gamma_2 L_2
- \end{bmatrix}.
- \label{eq:p5-analytical-structure}
-\end{equation}
-The two upper-tank inflows have transfer matrix
-$G_d(s)=\operatorname{diag}(k_1 L_1 L_3,\, k_2 L_2 L_4)$ from
-$(F_3,F_4)$ to $(h_1,h_2)$. This maps the held disturbances to the continuous levels. In the SDE,
-$G_d(s)\operatorname{diag}(s_3,s_4)$ describes how the system shapes
-the two white-noise inflows.
+For zero initial deviation the Laplace transform of \eqref{eq:p5-linear} gives $[G(s)\;G_d(s)]=C(sI-A_c)^{-1}[B_c\;E_c]$. Write $L_i(s)=(1+T_i s)^{-1}$ and $k_i=T_i/A_i$. The pump-to-level matrix is
 
-With pump commands held over $T_s$ (Table~\ref{tab:p2-settings}),
-integrating the linear dynamics over one interval gives
 \begin{equation}
- A_d=e^{A_c T_s},\qquad
- [B_d\;E_d]=\int_0^{T_s}e^{A_c\tau}[B_c\;E_c]\,d\tau .
- \label{eq:p5-zoh}
+     G(s)=\begin{bmatrix}
+     k_1\gamma_1 L_1 & k_1(1-\gamma_2)L_1 L_3\\
+     k_2(1-\gamma_1)L_2 L_4 & k_2\gamma_2 L_2
+     \end{bmatrix}.
+     \label{eq:p5-analytical-structure}
 \end{equation}
-Thus $\delta x_{k+1}=A_d\delta x_k+B_d\delta u_k+w_k$ and
-$\delta z_k=C\delta x_k$. At the nominal disturbance $w_k=0$ in the
-deterministic model. In the held model $w_k=E_d\eta_k$. In the SDE
-each Brownian increment propagates for the remaining part of the sample,
-which gives the discrete process covariances
+
+The two upper-tank inflows have transfer matrix $G_d(s)=\operatorname{diag}(k_1 L_1 L_3,\, k_2 L_2 L_4)$ from $(F_3,F_4)$ to $(h_1,h_2)$. This maps the held disturbances to the continuous levels. In the SDE, $G_d(s)\operatorname{diag}(s_3,s_4)$ describes how the system shapes the two white-noise inflows.
+
+With pump commands held over $T_s$ (Table~\ref{tab:p2-settings}), integrating the linear dynamics over one interval gives
+
 \begin{equation}
- Q_{\mathrm{held}}=E_d R_{dd}E_d^T,\qquad
- Q_{\mathrm{SDE}}=\int_0^{T_s} e^{A_c\tau}\Sigma\Sigma^T e^{A_c^T\tau}\,d\tau .
- \label{eq:p5-cov}
+     A_d=e^{A_c T_s},\qquad
+     [B_d\;E_d]=\int_0^{T_s}e^{A_c\tau}[B_c\;E_c]\,d\tau .
+     \label{eq:p5-zoh}
 \end{equation}
-The Van Loan matrix exponential gives the SDE covariance. Sampling is
-exact for the linear model. Accuracy on the nonlinear plant depends on how
-far the levels move from the point where the outlet slopes were evaluated.
+
+Thus $\delta x_{k+1}=A_d\delta x_k+B_d\delta u_k+w_k$ and $\delta z_k=C\delta x_k$. At the nominal disturbance $w_k=0$ in the deterministic model. In the held model $w_k=E_d\eta_k$. In the SDE each Brownian increment propagates for the remaining part of the sample, which gives the discrete process covariances
+
+\begin{equation}
+     Q_{\mathrm{held}}=E_d R_{dd}E_d^T,\qquad
+     Q_{\mathrm{SDE}}=\int_0^{T_s} e^{A_c\tau}\Sigma\Sigma^T e^{A_c^T\tau}\,d\tau .
+     \label{eq:p5-cov}
+\end{equation}
+
+The Van Loan matrix exponential gives the SDE covariance. Sampling is exact for the linear model. Accuracy on the nonlinear plant depends on how far the levels move from the point where the outlet slopes were evaluated.
 
 \section{Comparison with the step experiments}
 \label{sec:p5-comparison}
 
-All four fitted gains in Table~\ref{tab:p5-gains} exceed their local
-values, consistent with the finite-step effect in Figure~\ref{fig:p4-normalized}.
-For the $F_2$ to $h_1$ path, the fit yields nearly equal pole times even
-though the upper and lower tanks have distinct time constants at equilibrium.
+All four fitted gains in Table~\ref{tab:p5-gains} exceed their local values, consistent with the finite-step effect in Figure~\ref{fig:p4-normalized}. For the $F_2$ to $h_1$ path, the fit yields nearly equal pole times even though the upper and lower tanks have distinct time constants at equilibrium.
 
 \begin{table}[htbp]\centering
-\caption{Analytical and identified gains (cm per cm$^3$/s) and pole time
-constants at the common operating point.}\label{tab:p5-gains}
-\input{tex/chapters/results/problem05/table}
+    \caption{Analytical and identified gains (cm per cm$^3$/s) and pole time
+    constants at the common operating point.}\label{tab:p5-gains}
+    \input{tex/chapters/results/problem05/table}
 \end{table}
 
-All three linearizations have the same pump-to-level Markov coefficients
-because they share $A_d,B_d,C$. Figure~\ref{fig:p5-markov} applies
-\eqref{eq:p4-markov} to compare them with the identified coefficients.
-Both models reproduce the immediate peak of each direct channel and the
-later peak of each cross channel. The fit puts the $F_2$ to $h_1$ peak
-later and the $F_1$ to $h_2$ peak earlier than the analytical model.
+All three linearizations have the same pump-to-level Markov coefficients because they share $A_d,B_d,C$. Figure~\ref{fig:p5-markov} applies \eqref{eq:p4-markov} to compare them with the identified coefficients. Both models reproduce the immediate peak of each direct channel and the later peak of each cross channel. The fit puts the $F_2$ to $h_1$ peak later and the $F_1$ to $h_2$ peak earlier than the analytical model.
 
-\begin{figure}[!htbp]\centering
-\includegraphics[width=.94\linewidth]{tex/chapters/results/problem05/model_comparison.pdf}
-\caption{Discrete pump-to-level impulse coefficients from the equilibrium
-linearization (solid) and step-response fit (dashed).}\label{fig:p5-markov}
+\begin{figure}[H]\centering
+    \includegraphics[width=.94\linewidth]{tex/chapters/results/problem05/model_comparison.pdf}
+    \caption{Discrete pump-to-level impulse coefficients from the equilibrium linearization (solid) and step-response fit (dashed).}\label{fig:p5-markov}
 \end{figure}
+
+
+
+\section{Discussion}
+
+\paragraph{Analytical vs. Identified}
+
+Since the analytical model is derived from the tank physics, the models parameters have a clear meaning and the disturbance paths are included. On the other hand, the identified model only covers the pump and level channels that was tested in the experiments so the disturbance paths have to be added afterwards (see Chapter \ref{chap:problem6}). However, the identified model do reflect the plant at the step sizes used in the experiment, while the analytical model will only be exact at the equilibrium.
+
+\paragraph{Validation}
+
+The two approaches agree closely in Figure \ref{fig:p5-markov}. However, the outflow of each tank grows with the square root of its level, so the level responds more than linearly to an inflow increase. The linear model uses the slope at the equilibrium and is therefore accurate only for small changes. The step experiments used finite steps, which is why the fitted gains are larger (see Figure \ref{fig:p4-normalized}).
+
