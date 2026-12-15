@@ -21,107 +21,122 @@
 \chapter{Deterministic and Stochastic Nonlinear Modeling}
 \label{chap:problem2}
 
+
 \section{Mass balances and level measurements}
+
 For a tank of uniform area $A_i$ containing mass $m_i$, the water level and volumetric discharge through outlet area $a_i$ follow from constant density $\rho$ and Torricelli's law,
+
 \begin{equation}
- h_i=\frac{m_i}{\rho A_i},\qquad q_i=a_i\sqrt{2g h_i},\qquad i=1,\ldots,4.
- \label{eq:p2-torricelli}
+     h_i=\frac{m_i}{\rho A_i},\qquad q_i=a_i\sqrt{2g h_i},\qquad i=1,\ldots,4.
+     \label{eq:p2-torricelli}
 \end{equation}
 Pump 1 sends the fraction $\gamma_1$ to tank 1 and the remainder to tank 4. Pump 2 sends $\gamma_2$ to tank 2 and the remainder to tank 3. Tank 3 drains into tank 1 and tank 4 into tank 2. For the signals in Table~\ref{tab:p1-signals} and $q=(q_1,q_2,q_3,q_4)^T$, conservation of mass gives the four balances in one equation:
 \begin{equation}
- \dot x=f(x,u,d,p)=\rho\bigl(Qq(x,p)+Uu+Dd\bigr),
- \label{eq:p2-drift}
+     \dot x=f(x,u,d,p)=\rho\bigl(Qq(x,p)+Uu+Dd\bigr),
+     \label{eq:p2-drift}
 \end{equation}
-Here $p$ represents the physical parameters of the system. The columns of, $Q$ describe the outlet flows, $U$ describe the pump flows and $D$ the disturbance flows.
+Here $p$ represents the physical parameters of the system. The columns of $Q$ describe the outlet flows, $U$ describe the pump flows and $D$ the disturbance flows.
+
 \begin{equation}
-Q=\begin{bmatrix}-1&0&1&0\\0&-1&0&1\\0&0&-1&0\\0&0&0&-1\end{bmatrix},
- \quad U=\begin{bmatrix}\gamma_1&0\\0&\gamma_2\\0&1-\gamma_2\\1-\gamma_1&0\end{bmatrix},
- \quad D=\begin{bmatrix}0&0\\0&0\\1&0\\0&1\end{bmatrix}.
- \label{eq:p2-routing}
+    Q=\begin{bmatrix}-1&0&1&0\\0&-1&0&1\\0&0&-1&0\\0&0&0&-1\end{bmatrix},
+     \quad U=\begin{bmatrix}\gamma_1&0\\0&\gamma_2\\0&1-\gamma_2\\1-\gamma_1&0\end{bmatrix},
+     \quad D=\begin{bmatrix}0&0\\0&0\\1&0\\0&1\end{bmatrix}.
+     \label{eq:p2-routing}
 \end{equation}
 For example, the first row gives $\dot m_1=\rho(\gamma_1F_1+q_3-q_1)$. The lower-tank sensors measure the controlled levels. In the deterministic model,
+
 \begin{equation}
- y=g(x,p)=Cx,\qquad z=h(x,p)=Cx,\qquad
- C=\begin{bmatrix}(\rho A_1)^{-1}&0&0&0\\0&(\rho A_2)^{-1}&0&0\end{bmatrix}.
- \label{eq:p2-output}
+     y=g(x,p)=Cx,\qquad z=h(x,p)=Cx,\qquad
+     C=\begin{bmatrix}(\rho A_1)^{-1}&0&0&0\\0&(\rho A_2)^{-1}&0&0\end{bmatrix}.
+     \label{eq:p2-output}
 \end{equation}
+
+
 
 \section{Stochastic inflows and measurements}
 
-For inflows that fluctuate between samples but stay constant within each
-interval, draw independent flow deviations $\eta_k$ and integrate
-\eqref{eq:p2-drift} with
+For inflows that fluctuate between samples but stay constant within each interval, draw independent flow deviations $\eta_k$ and integrate equation \ref{eq:p2-drift} with
+
 \begin{equation}
- d(t)=\bar d+\eta_k,\qquad t_k\le t<t_{k+1},\qquad
- \eta_k\sim\mathcal N(0,R_{dd}),\qquad R_{dd}=\sigma_F^2 I_2.
- \label{eq:p2-held}
+     d(t)=\bar d+\eta_k,\qquad t_k\le t<t_{k+1},\qquad
+     \eta_k\sim\mathcal N(0,R_{dd}),\qquad R_{dd}=\sigma_F^2 I_2.
+     \label{eq:p2-held}
 \end{equation}
-For faster fluctuations, model the accumulated inflow volume using two
-independent standard Wiener processes $W$. In the resulting stochastic
-differential equation (SDE), the mean flow enters the drift and the
-intensities $s_3,s_4$ scale the random volumes,
+
+For faster fluctuations, model the accumulated inflow volume using two independent standard Wiener processes $W$. In the resulting stochastic differential equation (SDE), the mean flow enters the drift and the intensities $s_3,s_4$ scale the random volumes,
+
 \begin{equation}
- dx=f(x,u,\bar d,p)\,dt+\Sigma\,dW,\qquad
- \Sigma=\rho D\operatorname{diag}(s_3,s_4).
- \label{eq:p2-sde}
+     dx=f(x,u,\bar d,p)\,dt+\Sigma\,dW,\qquad
+     \Sigma=\rho D\operatorname{diag}(s_3,s_4).
+     \label{eq:p2-sde}
 \end{equation}
-This choice assigns independent volume increments to disjoint intervals.
-Over a sample of length $T_s$, the volume variance for inflow $i$ is
-$s_i^2 T_s$ in the SDE and $\sigma_F^2 T_s^2$ in the held-flow model.
-Both models use independent sensor errors at the sample times,
+
+This choice assigns independent volume increments to disjoint intervals. Over a sample of length $T_s$, the volume variance for inflow $i$ is $s_i^2 T_s$ in the SDE and $\sigma_F^2 T_s^2$ in the held-flow model. Both models use independent sensor errors at the sample times,
+
 \begin{equation}
- y_k=Cx(t_k)+v_k,\qquad v_k\sim\mathcal N(0,R_{vv}),\qquad
- R_{vv}=\sigma_y^2 I_2,\qquad z(t)=Cx(t).
- \label{eq:p2-noisy-sensor}
+     y_k=Cx(t_k)+v_k,\qquad v_k\sim\mathcal N(0,R_{vv}),\qquad
+     R_{vv}=\sigma_y^2 I_2,\qquad z(t)=Cx(t).
+     \label{eq:p2-noisy-sensor}
 \end{equation}
+
 The two sensor errors are independent of the inflows.
+
+
 
 \section{Open-loop experiment}
 
-All three runs start at the equilibrium obtained by setting
-\eqref{eq:p2-drift} to zero at the nominal flows
-(Tables~\ref{tab:p2-settings} and~\ref{tab:p2-equilibrium}).
-Pump 1 steps first and holds its new flow when pump 2 steps. The stochastic
-runs share sensor errors. The held model draws one inflow per tank and
-interval, while the SDE accumulates Brownian increments on the finer
-integration grid.
+All three runs start at the equilibrium obtained by setting equation \ref{eq:p2-drift} to zero at the nominal flows (Tables \ref{tab:p2-settings} and \ref{tab:p2-equilibrium}). Pump 1 steps first and holds its new flow when pump 2 steps. The stochastic runs share sensor errors. The held model draws one inflow per tank and interval, while the SDE accumulates Brownian increments on the finer integration grid.
 
-\begin{table}[htbp]\centering
-\caption{Shared settings from \texttt{code/experiments.yaml}. Entries with several values follow tank or pump order.}\label{tab:p2-settings}
-\begin{tabular}{lr}
-Parameter & Value \\\hline
-Tank areas $A_i$ (cm$^2$) & \ExpValue{fourtank_constants.A} \\
-Outlet areas $a_i$ (cm$^2$) & \ExpValue{fourtank_constants.a} \\
-Valve splits $\gamma_1,\gamma_2$ & \ExpValue{fourtank_constants.gamma} \\
-Gravity $g$ (cm/s$^2$) & \ExpValue{fourtank_constants.g} \\
-Density (g/cm$^3$) & \ExpValue{fourtank_constants.rho} \\
-Nominal pump flows (cm$^3$/s) & \ExpValue{fourtank_constants.steady_state.u_bar} \\
-Nominal disturbance flows (cm$^3$/s) & \ExpValue{fourtank_constants.steady_state.d_bar} \\
-Pump increment (\% of nominal) & \ExpValue{problem_2.pump_step_percent} \\
-Pump event times (s) & \ExpValue{problem_2.pump_step_times} \\
-Sample and hold interval (s) & \ExpValue{problem_2.Ts} \\
-SDE integration step (s) & \ExpValue{problem_2.dt_sde} \\
-Duration (s) & \ExpValue{problem_2.t_end} \\
-Held inflow SD (cm$^3$/s) & \ExpValue{problem_2.held_flow_sd} \\
-Diffusion intensity (cm$^3$/s$^{1/2}$) & \ExpValue{problem_2.diffusion} \\
-Measurement SD (cm) & \ExpValue{problem_2.sensor_sd} \\
-Random seed & \ExpValue{problem_2.seed} \\
-\end{tabular}
-\end{table}
-\begin{table}[htbp]\centering
-\caption{Initial equilibrium at the nominal flows.}\label{tab:p2-equilibrium}
-\input{tex/chapters/results/problem02/table}
+\begin{table}[H]
+    \centering
+    \caption{Shared settings from \texttt{code/experiments.yaml}. Entries with several values follow tank or pump order.}
+    \label{tab:p2-settings}
+    \begin{tabular}{lr}
+        Parameter & Value \\\hline
+        Tank areas $A_i$ (cm$^2$) & \ExpValue{fourtank_constants.A} \\
+        Outlet areas $a_i$ (cm$^2$) & \ExpValue{fourtank_constants.a} \\
+        Valve splits $\gamma_1,\gamma_2$ & \ExpValue{fourtank_constants.gamma} \\
+        Gravity $g$ (cm/s$^2$) & \ExpValue{fourtank_constants.g} \\
+        Density (g/cm$^3$) & \ExpValue{fourtank_constants.rho} \\
+        Nominal pump flows (cm$^3$/s) & \ExpValue{fourtank_constants.steady_state.u_bar} \\
+        Nominal disturbance flows (cm$^3$/s) & \ExpValue{fourtank_constants.steady_state.d_bar} \\
+        Pump increment (\% of nominal) & \ExpValue{problem_2.pump_step_percent} \\
+        Pump event times (s) & \ExpValue{problem_2.pump_step_times} \\
+        Sample and hold interval (s) & \ExpValue{problem_2.Ts} \\
+        SDE integration step (s) & \ExpValue{problem_2.dt_sde} \\
+        Duration (s) & \ExpValue{problem_2.t_end} \\
+        Held inflow SD (cm$^3$/s) & \ExpValue{problem_2.held_flow_sd} \\
+        Diffusion intensity (cm$^3$/s$^{1/2}$) & \ExpValue{problem_2.diffusion} \\
+        Measurement SD (cm) & \ExpValue{problem_2.sensor_sd} \\
+        Random seed & \ExpValue{problem_2.seed} \\
+    \end{tabular}
 \end{table}
 
-\clearpage
-In Figure~\ref{fig:p2-plants}, tank 1 responds immediately to the first
-pump step, while tank 2 rises as tank 4 fills and drains.
-The second pump exchanges these roles. The held inflows produce the larger
-upper-tank mass fluctuations at the chosen intensities. The lower-tank
-levels smooth these fluctuations, while their sensor readings scatter
-around the level trajectories.
+In Table \ref{tab:p2-settings} the constants and experiment settings used, and reused in later Chapters, are listed. Table \ref{tab:p2-equilibrium} gives the resulting equilibrium masses and levels.
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\linewidth]{tex/chapters/results/problem02/plant_response.pdf}
-\caption{Open-loop pump flows, interval-average disturbances, upper-tank masses and lower-tank levels with their equivalent mass scales. Dots show the held-disturbance sensor readings.}\label{fig:p2-plants}
+\begin{table}[H]\centering
+    \caption{Initial equilibrium at the nominal flows.}
+    \label{tab:p2-equilibrium}
+    \input{tex/chapters/results/problem02/table}
+\end{table}
+
+In Figure \ref{fig:p2-plants}, from top to bottom, the pump flows, disturbance flows, upper tank masses and lower tank masses are displayed. When $F_1$ steps at 200 s, it is observed that $h_1$ immediately reacts while $h_2$ rises more slowly. This is a result of tank 2 waiting for tank 4 to fill before it drains in to it. At 600 s, the second pump step switches the roles. The three models gives close to identical trajectories. However, the held inflows fluctuate more than the SDE inflows, yielding a larger upper tank mass fluctuation, which the lower tank smooths out. It can also be observed that the sensor readings scatter around the true levels.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{tex/chapters/results/problem02/plant_response.pdf}
+    \caption{Open-loop pump flows, interval-average disturbances, upper-tank masses and lower-tank levels with their equivalent mass scales. Dots show the held-disturbance sensor readings.}
+    \label{fig:p2-plants}
 \end{figure}
+
+
+\section{Discussion}
+
+\paragraph{Choice of Disturbance Model} 
+
+Each inflow is kept constant over a sample by the held model, which matches the sampled form used later by the estimators. On the other hand, the SDE models lets the inflow volume change continuously using independent increments over non overlapping intervals, as for the Brownian motion suggested in the problem. Both models have zero-mean fluctuations around the nominal inflows. Since the held model gives the larger volume variance with the chosen values (see Section \ref{sec:p2-2}), it also gives the larger fluctuations in
+Figure \ref{fig:p2-plants}.
+
+\paragraph{Effect on levels}
+
+The random inflows mainly has an impact on the upper tanks. This is because the lower tanks average them out leading to the three models almost giving the same levels, and the measure levels being dominated by sensor noise.

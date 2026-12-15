@@ -49,6 +49,7 @@ P uses only the proportional term, PI adds the integral term, and PIDF includes 
 
 \section{Closed-loop response}
 
+The common crossover frequency, pump limits and the tuned gains of P, PI and PIDF controllers for each loop are listed in Table \ref{tab:p3-gains}.
 
 \begin{table}[htbp]\centering
     \caption{Controller settings and continuous-time gains for the two virtual loops.}
@@ -61,7 +62,8 @@ P uses only the proportional term, PI adds the integral term, and PIDF includes 
     \input{tex/chapters/results/problem03/table}
 \end{table}
 
-The references in Figure~\ref{fig:p3-feedback} are the equilibrium levels for each pump setting in Figure~\ref{fig:p2-plants}. The controllers see the same held inflows and sensor errors as the open-loop comparison. P control leaves both levels below their final targets and moves the pumps most sharply in response to sensor noise. PI and PIDF drive the errors back towards zero after both steps. PIDF gives the smoother pump commands of these two tunings, with similar level tracking.
+The references in Figure \ref{fig:p3-feedback} are the equilibrium levels for each pump setting in Figure \ref{fig:p2-plants}. The controllers see the same held inflows and sensor errors as the open-loop comparison. The P control leaves a constant error after each step for both $h_1$ and $h_2$, while the PI and PIDF controllers bring the errors back to zero within about 300 s of each step, with some overshoot. All of the three controllers have sensor noise passing into the pump commands through the proportional term. However, since P has the largest $K_p$ (see Table \ref{tab:p3-gains}) the effect is largest for this controller. Overall, the PIDF controller gives the smoothest pump commands and the least amount of overshoot.
+
 
 \begin{figure}[htbp]\centering
     \includegraphics[width=\linewidth]{tex/chapters/results/problem03/feedback.pdf}
@@ -69,3 +71,18 @@ The references in Figure~\ref{fig:p3-feedback} are the equilibrium levels for ea
     on the nonlinear held-inflow plant. The dashed curves show the open-loop experiment.}
     \label{fig:p3-feedback}
 \end{figure}
+
+
+\section{Discussion}
+
+\paragraph{Offset}
+
+Since the P controller only consists of a proportional term, it cannot remove a steady-state error. This is because the pumps must run above the nominal flow to hold a new level, and for the P controller this extra flow only comes from the error itself, so some error always remains. In contrast, the integral term in the PI and PIDF controllers can hold the extra flow at zero error, removing the offset.
+
+\paragraph{Derivative action}
+
+The derivative term reacts to how fast the error changes, dampening the overshoot. Its filter limits how much sensor noise the derivative adds to the pump commands. Together with the different tuned gains (see Table \ref{tab:p3-gains}), this gives the PIDF controller smoother pump commands than the PI controller.
+
+\paragraph{Comparison with MPC}
+
+The PID controllers only react once an error appears, meaning that the levels first starts moving after each reference step. The MPC implemented later in the assignment (see Chapter \ref{chap:problem8} to Chapter \ref{chap:problem10}) will then use the known reference change to start moving the levels before the step.
