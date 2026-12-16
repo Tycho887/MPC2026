@@ -1,6 +1,3 @@
-% Chapter guide
-% Here, please use the code from
-
 \chapter{Nonlinear MPC}
 \label{chap:problem12}
 
@@ -148,9 +145,21 @@ Linear MPC, augmented KF & 0.574, 2.450 & 2.883, 2.444 \\ \bottomrule
 \end{tabular}
 \end{table}
 
+\section{Implementation and reproduction}
+
+\texttt{code/problem12/run.py} is the single experiment runner. Its
+identification stage calls \texttt{identification.py} for the MATLAB records
+and prediction-error fit; \texttt{feedback.py} then connects the CD-EKF, NMPC
+and linear comparison to the paired nonlinear plants. The common modules
+\texttt{CDEKF.py} and \texttt{NMPC.py} implement covariance propagation and
+multiple shooting. Saved horizons start at the corrected estimate for sample
+$k$, use the applied input in column zero, and place the first predicted level
+at successor $k+1$. The \texttt{--render-only} option recreates the figures
+from the saved identification and closed-loop archives without MATLAB.
+
 \section{Discussion}
 
-Table \ref{tab:p12-parameters} shows that the estimated parameters are generally close to the original plant parametrs. However, the fitted model does not improve the one step predictions significantly. The prediction errors for the two measured tank levels are almost identical for both parameter sets. This suggests that the original model already describes the measured behavior quite accurately. Figure \ref{fig:p12-tracking} shows that the nonlinear and linear controllers produce almost identical tank levels and pump flows. This is also shown in table \ref{tab:p12-tracking}, where the tracking errors differ by less than 0.01 cm for both controlled levels. Therefore, the nonlinear controller does not provide a significant improvement in these experiments.
+Table \ref{tab:p12-parameters} shows that the estimated parameters are generally close to the original plant parameters. However, the fitted model does not improve the one-step predictions significantly. The prediction errors for the two measured tank levels are almost identical for both parameter sets. This suggests that the original model already describes the measured behavior quite accurately. Figure \ref{fig:p12-tracking} shows that the nonlinear and linear controllers produce almost identical tank levels and pump flows. This is also shown in table \ref{tab:p12-tracking}, where the tracking errors differ by less than 0.01 cm for both controlled levels. Therefore, the nonlinear controller does not provide a significant improvement in these experiments.
 
 Tank 2 has a larger tracking error because its level remains below the reference during the later part of the simulation. The second pump operates close to its upper limit, restricting how quickly the tank level can increase. The output constraints are soft, so the controller can also violate the specified level bounds when necessary, although these violations are penalized. 
 

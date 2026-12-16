@@ -71,9 +71,9 @@ if includeEntryScript
     directory = fullfile(root,'problem05');
     for local = [false true]
         if local
-            cd(directory); problem5_4;
+            cd(directory); run;
         else
-            cd(fileparts(root)); run(fullfile(directory,'problem5_4.m'));
+            cd(fileparts(root)); run(fullfile(directory,'run.m'));
         end
         saved = load(fullfile(directory,'results','experiment.mat'));
         assert(saved.result.zohError<1e-10);

@@ -7,6 +7,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from common.report_export import publish
+
 RESULTS = HERE / "results"
 
 
@@ -46,6 +48,9 @@ def main():
         simulate(args.out)
     from problem12.figures import render
     render(args.out)
+    if args.out.resolve() == RESULTS.resolve():
+        for name in ("validation.pdf", "trajectories.pdf"):
+            publish(12, args.out/name)
     print(f"Results written to {args.out}")
 
 

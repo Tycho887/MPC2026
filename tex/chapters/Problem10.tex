@@ -1,16 +1,3 @@
-% Chapter guide
-% This is much the same as chapter 9, however the main change is we discuss how the output constraint
-% can cause the problem to become infeasible with hard input and output constraints
-% as such a soft-output constraint is ideal. We can then discuss different options, like L2, huber or robust output activations.
-%
-%
-% For chapter 10 the code should be as follows:
-% 1. Define the problem and the equations and constraints.
-% 2. Define the OOP structure for constrained linear MPC.
-% 4. Define the experiment parameters in a table.
-% 5. Show the prediction.
-% 6. Discuss the results and compare to theory.
-
 \chapter{MPC with Input Constraints and Soft Output Constraints}
 \label{chap:problem10}
 
@@ -31,7 +18,14 @@ A pump command changes a tank level only as water enters or leaves the tank. If 
 
 subject also to the pump bounds. The per-tank weights $\alpha$ set the linear cost per centimetre of violation. The diagonal factor $W_s$ sets how quickly the marginal cost increases with the size of the violation. Both sides of the band use the same weights.
 
-\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9} quadratic program with the nonnegative slacks and the two level inequalities. The regulator updates the level bounds using $b_k$ and calls the same online solver for the pump plan and slacks.
+\paragraph{Implementation}
+
+\texttt{SoftOutputConstraint} extends the Chapter~\ref{chap:problem9} quadratic
+program with nonnegative slacks and the two level inequalities. At each sample
+the regulator updates the free-response-dependent level bounds and solves for
+the pump plan and slacks with DAQP.
+\texttt{code/problem10/problemformulation.py} reuses the Chapter~9 controller
+specification and exports the predicted slack trajectories with the figures.
 
 
 \section{Single-horizon prediction}

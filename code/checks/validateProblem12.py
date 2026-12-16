@@ -1,5 +1,6 @@
 """Numerical checks for the shared four-tank CD-EKF and shooting regulator."""
 import argparse
+from dataclasses import replace
 import sys
 from pathlib import Path
 
@@ -9,18 +10,21 @@ from scipy.linalg import expm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.CDEKF import CDEKF
-from common.MPC import InputConstraints
+from common.MPC import InputConstraints, RegulatorSpec
 from common.NMPC import NMPC
-from common.four_tank_models import (D0, PUMP_LIMITS, U0, analytic_continuous,
-                                     steady_state, tracking_spec)
+from common.four_tank_models import (D0, OUTLET_AREA, PUMP_LIMITS, RHO, TANK_AREA,
+                                     U0, analytic_continuous, steady_state)
 from common.nonlinear_four_tank import FourTankModel
-from problem12.experiment import P0, TRUE_PARAMETERS, estimate, simulate
+
+AREAS = np.full(4, OUTLET_AREA)
+SIGMA_D = 0.4
+SIGMA_Y = 0.2
+P0 = np.diag(np.r_[RHO*TANK_AREA*np.array([5, 5, 2, 2]), [5, 5]]**2)
 
 
 def check_model_and_filter(model):
     op = steady_state()
-    areas = TRUE_PARAMETERS[:4]
-    args = op.m, U0, D0, areas
+    args = op.m, U0, D0, AREAS
     np.testing.assert_allclose(model.drift(*args), np.zeros((4, 1)), atol=1e-12)
     linear = analytic_continuous()
     for actual, expected in zip(model.jacobian(*args), (linear.A, linear.B, linear.G)):
@@ -31,38 +35,46 @@ def check_model_and_filter(model):
     ekf = CDEKF(model)
     F = np.zeros((6, 6))
     F[:4] = np.column_stack((linear.A, linear.G))
-    Q = np.diag([0.0] * 4 + [TRUE_PARAMETERS[4]**2] * 2)
+    Q = np.diag([0.0] * 4 + [SIGMA_D**2] * 2)
     block = expm(model.Ts * np.block([[F, Q], [np.zeros_like(F), -F.T]]))
     A = block[:6, :6]
     expected = A @ P0 @ A.T + block[:6, 6:] @ A.T
     x0 = np.r_[op.m, D0]
-    xp, Pp = ekf.predict(x0, P0, U0, areas, TRUE_PARAMETERS[4])
+    xp, Pp = ekf.predict(x0, P0, U0, AREAS, SIGMA_D)
     np.testing.assert_allclose(xp, x0)
     np.testing.assert_allclose(Pp, expected, rtol=5e-5, atol=1e-4)
 
-    data = simulate(model, 20, 12)
-    replay = simulate(model, 20, 12)
-    for field in ("u", "x", "y"):
-        np.testing.assert_array_equal(getattr(data, field), getattr(replay, field))
-    fit = estimate(ekf, data, TRUE_PARAMETERS)
+    # Generate a short record directly from the shared nonlinear transition.
+    # Seeded sensor noise exercises correction without another experiment driver.
+    rng = np.random.default_rng(12)
+    k = np.arange(20)
+    u = U0[:, None] + np.vstack((50*np.sin(k/4), 40*np.cos(k/5)))
+    y = np.empty((2, 21))
+    mass = op.m.copy()
+    y[:, 0] = np.asarray(model.measurement(mass)).ravel() + rng.normal(0, SIGMA_Y, 2)
+    for j in range(20):
+        mass = np.asarray(model.step(mass, u[:, j], D0, AREAS)).ravel()
+        y[:, j+1] = np.asarray(model.measurement(mass)).ravel() + rng.normal(0, SIGMA_Y, 2)
+    fit = ekf.run(u, y, x0, P0, AREAS, SIGMA_D, SIGMA_Y)
     np.testing.assert_allclose(fit.predicted_y[:, 0], op.h[:2])
-    next_m = model.step(fit.posterior[:4, 0], data.u[:, 0], fit.posterior[4:, 0], areas)
+    next_m = model.step(fit.posterior[:4, 0], u[:, 0], fit.posterior[4:, 0], AREAS)
     np.testing.assert_allclose(fit.predicted_y[:, 1], np.asarray(model.measurement(next_m)).ravel())
-    np.testing.assert_allclose(fit.innovation, data.y - fit.predicted_y)
+    np.testing.assert_allclose(fit.innovation, y - fit.predicted_y)
     np.testing.assert_allclose(fit.covariance, fit.covariance.swapaxes(1, 2), atol=1e-12)
     assert np.linalg.eigvalsh(fit.covariance).min() >= -1e-10
 
 
 def check_shooting(model):
     op = steady_state()
-    areas = TRUE_PARAMETERS[:4]
     bounds = InputConstraints(PUMP_LIMITS[:, 0] - U0, PUMP_LIMITS[:, 1] - U0)
-    controller = NMPC(model, tracking_spec(input_constraints=bounds))
-    at_rest = controller.solve(op.m, D0, U0, op.h[:2], areas)
+    spec = RegulatorSpec(N=20, Wz=10*np.eye(2), Wu=0.01*np.eye(2),
+                         Wdu=np.eye(2), input_constraints=bounds)
+    controller = NMPC(model, spec)
+    at_rest = controller.solve(op.m, D0, U0, op.h[:2], AREAS)
     np.testing.assert_allclose(at_rest.u, np.tile(U0[:, None], (1, controller.N)), atol=1e-6)
     reference = np.tile(op.h[:2, None], (1, controller.N))
     reference[:, 3:] += np.array([[4.0], [2.0]])
-    step = controller.solve(op.m, D0, U0, reference, areas)
+    step = controller.solve(op.m, D0, U0, reference, AREAS)
     assert np.all(step.u >= PUMP_LIMITS[:, :1]) and np.all(step.u <= PUMP_LIMITS[:, 1:])
     assert step.max_continuity_residual < 1e-7
     np.testing.assert_array_equal(step.first_move, step.u[:, 0])
@@ -70,7 +82,7 @@ def check_shooting(model):
     assert np.linalg.norm(step.levels[:, -1] - reference[:, -1]) < np.linalg.norm([4.0, 2.0])
     m = op.m
     for k, u in enumerate(step.u.T):
-        ode = solve_ivp(lambda t, x: np.asarray(model.drift(x, u, D0, areas)).ravel(),
+        ode = solve_ivp(lambda t, x: np.asarray(model.drift(x, u, D0, AREAS)).ravel(),
                         (0, model.Ts), m, rtol=1e-10, atol=1e-10)
         assert ode.success
         m = ode.y[:, -1]
@@ -78,8 +90,8 @@ def check_shooting(model):
 
     # Tight asymmetric bounds must visibly constrain both absolute pump flows.
     tight = InputConstraints(np.zeros(2), np.array([1.0, 2.0]))
-    limited = NMPC(model, tracking_spec(input_constraints=tight))
-    sol = limited.solve(op.m, D0, U0, reference, areas)
+    limited = NMPC(model, replace(spec, input_constraints=tight))
+    sol = limited.solve(op.m, D0, U0, reference, AREAS)
     assert np.all(sol.u >= U0[:, None] - 1e-8)
     np.testing.assert_allclose(sol.u.max(axis=1), U0 + tight.u_max, atol=1e-6)
 

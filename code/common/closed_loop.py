@@ -1,9 +1,8 @@
-"""Closed-loop experiment driver, performance metrics, and parallel Monte Carlo.
+"""Closed-loop experiment driver and performance metrics.
 
 Generic over the MPC framework in ``common/MPC.py``: works with any
-``MPCController`` and any plant exposing the ``LinearPlant`` interface
-(``measure() -> (y, z)``, ``step(u) -> (y, z)`` in physical units). Kept free
-of exam specifics; scenario and system wiring live in the problem scripts.
+``MPCController`` and any plant exposing ``measure()`` and ``step(u)`` in
+physical units. Scenario and system wiring live in the problem scripts.
 
 The per-sample cycle follows Lecture 7, Slide 34, through the explicit
 ``MPCController`` interface so the *applied* (possibly saturated) input is
@@ -19,11 +18,8 @@ and the stationary filter's uncertainty measures per sample.
 """
 from __future__ import annotations
 
-import multiprocessing
-import os
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from typing import Callable, Optional, Sequence
+from typing import Optional
 
 import numpy as np
 
@@ -81,48 +77,6 @@ def _filter_uncertainty(controller) -> dict:
     return {"sig_x": sig_x, "sig_y": sig_y, "sig_innov": sig_innov, "tube": tube}
 
 
-def run_closed_loop(
-    controller,
-    plant,
-    reference: np.ndarray,
-    Ts: float,
-    u_limits: Optional[np.ndarray] = None,
-    meta: Optional[dict] = None,
-    preview: bool = False,
-    record: bool = False,
-) -> ClosedLoopResult:
-    """Run one closed-loop experiment.
-
-    Parameters
-    ----------
-    controller : MPCController
-        Closed-loop MPC (holds its own static Kalman filter and regulator).
-    plant : object with measure() / step(u)
-        External plant in physical units (LinearPlant or nonlinear equivalent).
-    reference : (nz, T+1) array
-        Physical reference trajectory. By default the per-sample value is tiled
-        over the prediction horizon; with ``preview=True`` the regulator
-        instead receives the window reference[:, k+1:k+N+1] (edge-padded at
-        the end), i.e. reference feedforward over the horizon.
-    Ts : float
-        Sampling time [s]; length of each held-input interval.
-    u_limits : (nu, 2) array, optional
-        Physical actuator bounds [min, max] clipping the applied input; the
-        controller's observer is advanced with the clipped input.
-    meta : dict, optional
-        Free-form description stored on the result (system/plant/seed).
-    preview : bool
-        Pass the future reference window to the regulator (feedforward).
-    record : bool
-        Additionally record per-sample filter internals (w_hat, innovation,
-        one-step predicted measurement), the regulator's planned input and
-        predicted output horizons (physical units), and the constant
-        uncertainty measures of the stationary filter (_filter_uncertainty).
-    """
-    return run_closed_loops([controller], plant, reference, Ts, u_limits,
-                            [meta or {}], preview, record)[0]
-
-
 def _trajectory(controller, reference, Ts, meta, record):
     m, N = controller.model, controller.spec.N
     samples = reference.shape[1]
@@ -147,7 +101,7 @@ def run_closed_loops(controllers, plant, reference, Ts, u_limits, metadata,
 
     SDE plants share the initial measurement and random draws. Feedback, state
     estimates and pump flows are distinct for each controller. With one controller
-    the plant receives a vector as in run_closed_loop.
+    the plant receives a vector; with several it receives one column per run.
     """
     reference = np.atleast_2d(np.asarray(reference, dtype=float))
     T = reference.shape[1] - 1
@@ -260,25 +214,3 @@ def compute_metrics(
         "l2_per_output": l2_per_output,             # (nz,)
         "ss_offset": ss_offset,                     # (nz,) cm
     }
-
-
-def run_monte_carlo(
-    worker: Callable,
-    configs: Sequence,
-    workers: Optional[int] = None,
-) -> list:
-    """Map ``worker(config)`` over configs, in parallel when workers > 1.
-
-    ``worker`` must be a module-level function returning a picklable result;
-    each config should carry its own seed so runs are reproducible regardless
-    of scheduling. ``workers=None`` uses all cores; ``workers=1`` runs serially
-    in-process (useful for debugging and for the serial==parallel check).
-    """
-    if workers is None:
-        workers = os.cpu_count() or 1
-    if workers <= 1:
-        return [worker(c) for c in configs]
-    start_methods = multiprocessing.get_all_start_methods()
-    ctx = multiprocessing.get_context("fork" if "fork" in start_methods else "spawn")
-    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as pool:
-        return list(pool.map(worker, configs))

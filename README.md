@@ -1,49 +1,78 @@
-# NOTE FOR AGENTS
+# MPC 2026 report and experiments
 
-Chapter-specific notes on writing and software structure are in the `% Chapter guide` comments at the top of the corresponding `tex/chapters/ProblemN.tex` files. The shared MATLAB guidance is in [code/common/guide.md](code/common/guide.md).
-
-# MPC 2026 report monorepo
-
-The repository is imported directly into Overleaf. The main LaTeX document is
-[mainReport.tex](mainReport.tex) at the repository root. Select it as the main
-document in Overleaf and use the pdfLaTeX compiler.
+MATLAB and Python implementations for the four-tank exercises, with the
+accompanying LaTeX report. Experiment settings are centralized in
+[`code/experiments.yaml`](code/experiments.yaml). The report uses selected,
+committed figure snapshots rather than reading local result directories.
 
 | Path | Contents |
 | --- | --- |
-| `mainReport.tex`, `mcode.sty` | Report entry point and MATLAB listing style |
-| `tex/`, `preamble/`, `ref/` | Chapters, report setup, and bibliography |
-| `figures/`, `gfx/` | Report illustrations and template graphics |
-| `tex/chapters/results/` | Committed figure snapshots used by the report |
-| `code/` | MATLAB shared functions, problem experiments, and validation checks |
-| `documents/` | Exam assignment PDF |
+| `code/` | Python project, MATLAB experiments, shared models, and validation checks |
+| `tex/chapters/` | Report chapters, including short implementation notes |
+| `tex/chapters/results/` | Figures, tables, and configuration stamps used by the report |
+| `preamble/`, `ref/` | Report layout and bibliography |
+| `figures/`, `gfx/` | Other report illustrations and institutional graphics |
+| `documents/` | Assignment and course material |
+| `tex/drafts/pre-merge/` | Historical drafts, excluded from the report build |
 
-## Reproduce Problems 2–6
+## Requirements and setup
 
-Edit [code/experiments.yaml](code/experiments.yaml). From the repository root in MATLAB, run all five chapters or a single experiment.
+The full workflow requires MATLAB with Control System Toolbox, Optimization
+Toolbox, Ruby, and Python 3.12 or 3.13 with [uv](https://docs.astral.sh/uv/).
+The Python environment includes DAQP, CasADi/IPOPT, plotting tools, and an MP4
+encoder. The `matlab` extra provides the MATLAB Engine for MATLAB R2026a.
+Install the dependencies once:
+
+```sh
+cd code
+uv sync --locked --extra matlab
+```
+
+See [`code/README.md`](code/README.md) for the Python-only setup, experiment
+commands, output descriptions, and the complete validation workflow.
+
+## Reproduce the experiments
+
+From the repository root in MATLAB, run all Chapters 2–6 or an individual
+chapter. Then export the model matrices used by the Python controllers:
 
 ```matlab
 run('code/run_experiments.m')
 run('code/problem03/run.m')
+addpath('code/problem06')
+exportMpcModels
 ```
 
-MATLAB with Control System Toolbox and Ruby with its standard YAML library are required. Each run saves trajectories in the chapter’s ignored `results/experiment.mat` and publishes its figures and computed table directly to `tex/chapters/results/`. The standalone entries compute their model dependencies from the current configuration. See [the experiment interfaces](code/README.md).
+Each MATLAB chapter saves its numerical record in its local `results/` folder
+and publishes the figures, table, and configuration stamp used by the report.
+Python Chapters 8–13 are run from `code/`; for example:
 
-To check the numerical results and the full experiment chain:
-
-```matlab
-addpath('code/checks')
-validateMigration(true)
-validateDiscretization(true)
+```sh
+.venv/bin/python problem08/problemformulation.py
+.venv/bin/python problem11/problemformulation.py
+.venv/bin/python problem12/run.py
+.venv/bin/python problem13/run.py
 ```
+
+MATLAB-backed runs require a local MATLAB installation and license. Runs with a
+custom `--out` directory do not replace the report snapshots.
 
 ## Build the report
 
-From the repository root, run `latexmk -pdf mainReport.tex`. The latexmk configuration reads the YAML before pdfLaTeX runs. In Chapters 2–6, use `\ExpValue{problem_2.sensor_sd}` (or another configuration path) for experiment settings and load computed numbers from the chapter’s generated table. A configuration mismatch identifies the chapter that needs a rerun. Sync the YAML, report PDFs, tables and configuration stamps together for Overleaf.
+After changing `experiments.yaml`, rerun the affected MATLAB chapters, export
+the models, and regenerate the report's configuration macros. From the
+repository root:
 
-## Migration
+```sh
+ruby code/common/experiment_config.rb experiment-values.tex
+latexmk -pdf mainReport.tex
+```
 
-The merged report remains the authoritative text. Earlier problem 2 and 3 TeX
-drafts are preserved in `tex/drafts/pre-merge/` for reference and are not included
-in the report build. MATLAB files, existing experiment results, and the assignment
-were copied from `MPC-Exam-pre-merge` without importing its nested Git repository.
-The current experiments and validation checks run entirely from this repository.
+The generator checks the configuration stamps for Chapters 2–6 and identifies
+any chapter whose results need to be refreshed. `latexmkrc_disabled` is an
+inactive configuration; the explicit Ruby command above is the supported way
+to refresh `experiment-values.tex`.
+
+For Overleaf, select `mainReport.tex` as the main document and use pdfLaTeX.
+Copy the current generated macros and committed report assets together with
+the chapter sources. Historical drafts are not included in the build.

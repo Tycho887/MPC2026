@@ -1,4 +1,9 @@
-"""Paired, measurement-only feedback on the nonlinear MATLAB SDE."""
+"""Paired, measurement-only feedback on the nonlinear MATLAB SDE.
+
+The two controllers share an initial measurement but receive their own later
+plant trajectories. Archives store absolute masses, flows, and levels; each
+horizon starts at the corrected estimate and its first level is a successor.
+"""
 import numpy as np
 
 from common.CDEKF import CDEKF

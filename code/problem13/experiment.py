@@ -25,6 +25,12 @@ def check_horizon(market, pumps, heights, previous):
 
 
 def simulate(engine, exp, market, params, multiplier):
+    """Run three policies with common initial data and paired random draws.
+
+    Trajectory arrays have policy, channel, and sample axes. Only the first
+    measurement is common. Settlement uses each policy's successor levels and
+    outlet flows, with the market price at that successor hour.
+    """
     fee = market.base_fee * multiplier
     cfg = exp.settings["problem_13"]
     seed = cfg["seed"]

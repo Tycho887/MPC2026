@@ -9,6 +9,7 @@ from scipy.io import loadmat
 
 from common.MPC import InputConstraints, MPCController, NormalForm, RegulatorSpec, SoftOutputConstraint
 from common.plotting import plot_predictions
+from common.report_export import publish
 
 CODE = Path(__file__).resolve().parents[1]
 
@@ -116,4 +117,6 @@ def prediction_figure(chapter, name):
     np.savez(results / f"{name}.npz", t=t, setpoint=setpoint, labels=list(states),
              Z=np.stack(list(states.values())), U=np.stack(list(inputs.values())),
              initial_bias=bias, **slacks)
+    for suffix in ("pdf", "png"):
+        publish(chapter, results/f"{name}.{suffix}")
     print(results / f"{name}.npz")

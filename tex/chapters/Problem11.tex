@@ -1,14 +1,3 @@
-% Chapter guide
-% For chapter 11, this becomes different.
-% The exam specifically asks for a movie, and so we can include links to the repo where mp4 files are stored- and include snapshots in the report itself.
-% We define the linear and nonlinear plant- in both cases we start close to the equillibrium.
-% We then inject oscillations of increasingly large amplitude and see how the different control structures react.
-% The hypothesis is that the linear plant and linear models would agree optimally and closely approxiamte the nonlinear plant for small offsets, however for large offsets the linear approximation breaks down.
-%
-% The goal of the plot would be to show this at the same time:
-%
-% All three models should be shown in the same plot.
-
 \chapter{Closed-Loop Simulations}
 \label{chap:problem11}
 
@@ -99,9 +88,20 @@ two predicted standard deviations on either side of the predicted level.}
 \textattachfile[mimetype=video/mp4,description={Closed-loop MPC with reference preview},color=0 0 0]{tex/chapters/results/problem11/mpc-preview.mp4}{\underline{Attached movie (MP4)}}\quad
 \href{https://github.com/Tycho887/MPC2026/blob/cleanup/tex/chapters/results/problem11/mpc-preview.mp4}{Repository copy}.
 
+\section{Implementation and reproduction}
+
+The runners \texttt{problemformulation.py}, \texttt{oscillations.py} and
+\texttt{animation.py} implement the paired campaign, sinusoidal experiment and
+movie, respectively. They share \texttt{common/closed\_loop.py}, whose sample
+cycle corrects the estimate, regulates, applies the limited pump command and
+predicts with that applied command. The campaign stores paired trajectories
+and per-channel metrics; the other runners publish the selected sinusoidal
+figure, MP4 and prediction frames. Commands and output descriptions are in
+\texttt{code/README.md}.
+
 \section{Discussion}
 
-Table \ref{tab:p11-error} shows that the controllers that are using the augmented Kalman Filer achieve considerably smaller tracking errors than the ones who are using the ordinary filter. For example, with unconstrained MPC and the analytical model, the error decreases from 83.2 to 34.8 for the linear plant. This suggests that estimating the disturbance bias helps the controller compensate for changes in the disturbance flows.
-The unconstrained MPC generally gives the smaller tracking error, while adding pump bounds increases it. Now including soft output constrains increases the tracking error further. This is expected because the controller must balance following the reference with keeping the pump flows and water levels withinbg their specified limits. The results in table \ref{tab:p11-error} are generally  similar for the two plants. But figure \ref{fig:p11-oscillations} shows that their responses remain close,even if the difference becomes larger when the sinusoidal reference amplitude increases. This indicates that the linear model provides a useful approximation, but differences become more noticeable for larger changes in water level.
+Table \ref{tab:p11-error} shows that the controllers using the augmented Kalman filter achieve considerably smaller tracking errors than those using the ordinary filter. For example, with unconstrained MPC and the analytical model, the error decreases from 83.2 to 34.8 for the linear plant. This suggests that estimating the disturbance bias helps the controller compensate for changes in the disturbance flows.
+Unconstrained MPC generally gives the smallest tracking error, while adding pump bounds increases it. Including soft output constraints increases the tracking error further. This is expected because the controller must balance following the reference with keeping the pump flows and water levels within their specified limits. The results in Table \ref{tab:p11-error} are generally similar for the two plants. Figure \ref{fig:p11-oscillations} shows that their responses remain close, even if the difference becomes larger when the sinusoidal reference amplitude increases. This indicates that the linear model provides a useful approximation, but differences become more noticeable for larger changes in water level.
 
 Figure \ref{fig:p11-movie} shows that the MPC can anticipate a future reference change. By including future reference values in the optimization, the controller can begin adjusting the pump flows before the reference changes. 

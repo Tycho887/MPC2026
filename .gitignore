@@ -1,5 +1,6 @@
 # Local metadata and MATLAB output
 .DS_Store
+.venv/
 /code/problem*/results/
 *.asv
 matlab_crash_dump.*

@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from common.mpc_experiment import Experiment
+from common.report_export import publish
 from problem13.economics import Market
 
 
@@ -69,6 +70,9 @@ def main():
         sweep(args.out, args.parameters)
     from problem13.figures import render
     render(args.out)
+    if args.out.resolve() == (HERE/"results").resolve():
+        for suffix in ("pdf", "png"):
+            publish(13, args.out/f"arbitrage.{suffix}")
 
 
 if __name__ == "__main__":

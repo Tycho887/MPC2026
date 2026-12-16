@@ -20,7 +20,8 @@ class CDEKF:
     def __init__(self, model: FourTankModel, *, bias_diffusion=None):
         """For a mass SDE, supply the independent mean-inflow walk in flow/sqrt(s).
 
-        The original Python inflow-random-walk experiment uses the default.
+        With no bias_diffusion, sigma_d drives the two inflow states directly;
+        otherwise it drives upper-tank mass and bias_diffusion drives mean inflow.
         """
         x = ca.SX.sym("state", 6)
         P = ca.SX.sym("covariance", 6, 6)

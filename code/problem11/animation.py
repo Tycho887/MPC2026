@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.mpc_experiment import Experiment
+from common.report_export import publish
 from problem11.problemformulation import RESULTS as RESULTS_DIR, simulate as simulate_controllers
 
 FPS = 25
@@ -282,6 +283,50 @@ def snapshot(prefix, k, save):
     return Path(f"{save}.png")
 
 
+def horizon_frames(prefix, indices, save):
+    """Render two Tank 1 history/prediction frames for the report."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    series, horizon, meta = load_csvs(prefix)
+    t, Ts, N, T = series["t"], meta["Ts"], meta["N"], meta["T"]
+    first, last = min(indices), max(indices)
+    lo = max(t[0], t[first]-100)
+    hi = min(t[-1]+N*Ts, t[last]+150)
+    visible = (t >= lo) & (t <= hi)
+    fig, axes = plt.subplots(1, 2, sharex=True, sharey=True,
+                             figsize=(10, 3.5), layout="constrained")
+    for ax, k in zip(axes, indices):
+        rows = horizon[horizon["k"] == k]
+        t_w = t[k]+(np.arange(N)+1)*Ts
+        i_w = np.minimum(k+1+np.arange(N), T)
+        history = (t[:k+1] >= lo)
+        ax.plot(t[visible], series["r1"][visible], "k--", linewidth=1.0,
+                alpha=0.6, label="Reference")
+        ax.plot(t[:k+1][history], series["z1"][:k+1][history], color="C0",
+                linewidth=1.4, label="True level")
+        ax.plot(t_w, rows["h1_pred"], color="C3", marker=".", markersize=3,
+                linewidth=1.4, label="MPC prediction")
+        ax.fill_between(t_w, rows["h1_pred"]-2*rows["b1"],
+                        rows["h1_pred"]+2*rows["b1"], color="C3", alpha=0.15,
+                        linewidth=0, label="Prediction $\\pm 2\\sigma$")
+        if meta["preview"]:
+            ax.plot(t_w, series["r1"][i_w], color="red", linestyle="--",
+                    linewidth=1.2, label="Reference window")
+        ax.axvline(t[k], color="0.3", linewidth=0.8)
+        ax.set_title(f"t = {t[k]:.0f} s")
+        ax.set_xlabel("Time [s]")
+        ax.set_xlim(lo, hi)
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("$h_1$ [cm]")
+    axes[0].legend(fontsize="small")
+    fig.savefig(f"{save}.pdf", bbox_inches="tight")
+    fig.savefig(f"{save}.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return Path(f"{save}.pdf")
+
+
 # ---------------------------------------------------------------------------
 # Checks & driver
 # ---------------------------------------------------------------------------
@@ -301,10 +346,19 @@ def main(experiment_id="exp_3", plant="nonlinear_sde", system=None):
             result = record_run(engine, exp, design, experiment_id, plant, seed)
             write_csvs(prefix, result)
             video = animate(prefix)
+            frames = None
             if design.nx_base < design.model.nx:
                 step = exp.reference_steps()[0]
-                snapshot(prefix, max(step-2, 0), f"{prefix}_preview")
-                snapshot(prefix, min(step+5, result.u.shape[1]-1), f"{prefix}_response")
+                before, after = max(step-2, 0), min(step+5, result.u.shape[1]-1)
+                snapshot(prefix, before, f"{prefix}_preview")
+                snapshot(prefix, after, f"{prefix}_response")
+                frames = horizon_frames(prefix, (before, after), f"{prefix}_frames")
+            if (experiment_id == "exp_3" and plant == "nonlinear_sde"
+                    and design.label == "P5 analytic + offset-free"):
+                if video.suffix != ".mp4":
+                    raise RuntimeError("The report movie requires imageio-ffmpeg or system FFmpeg")
+                publish(11, video, name="mpc-preview.mp4")
+                publish(11, frames, name="horizon-frames.pdf")
             print(video)
 
 

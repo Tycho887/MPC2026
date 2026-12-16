@@ -22,8 +22,13 @@ def controller_cases(exp):
     return [(key, run) for key, run in settings.items() if key.startswith("exp_")]
 
 
-def simulate(engine, exp, plant_kind, seed, cases, *, preview=False, record=False):
-    """Each (experiment, controller settings, design) receives its own plant trajectory."""
+def simulate(engine, exp, plant_kind, seed, cases, *, preview=False, record=False,
+             reference=None, bias=None):
+    """Run each controller/design on its own paired plant trajectory.
+
+    Reference and mean-inflow overrides support the sinusoidal experiment; the
+    defaults retain the step-tracking scenario.
+    """
     from common.matlab2python import MatlabPlant
 
     controllers, metadata = [], []
@@ -31,8 +36,10 @@ def simulate(engine, exp, plant_kind, seed, cases, *, preview=False, record=Fals
         controllers.append(MPCController(design.model, exp.regulator(run["controller"])))
         metadata.append(dict(experiment=key, controller=run["label"], system=design.label,
                              plant=plant_kind, seed=seed, preview=preview, nx_base=design.nx_base))
-    plant = MatlabPlant(engine, PLANTS[plant_kind], seed=seed, bias=exp.bias)
-    return run_closed_loops(controllers, plant, exp.reference, exp.Ts, exp.pump_limits,
+    reference = exp.reference if reference is None else reference
+    bias = exp.bias if bias is None else bias
+    plant = MatlabPlant(engine, PLANTS[plant_kind], seed=seed, bias=bias)
+    return run_closed_loops(controllers, plant, reference, exp.Ts, exp.pump_limits,
                             metadata, preview=preview, record=record)
 
 

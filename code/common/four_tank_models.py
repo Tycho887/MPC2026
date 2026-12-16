@@ -1,14 +1,9 @@
-"""Continuous four-tank quantities used by the Problem 12 nonlinear controller."""
+"""Continuous four-tank constants, routing, equilibrium, and linearization."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 import numpy as np
-
-try:
-    from common.MPC import RegulatorSpec
-except ImportError:  # common/ itself on sys.path
-    from MPC import RegulatorSpec
 
 # Physical parameters (experiments.yaml); units cm, g, s.
 OUTLET_AREA = 1.2272            # a_i [cm^2]
@@ -24,12 +19,6 @@ D0 = np.array([20.0, 20.0])     # disturbance inflows F3, F4 [cm^3/s]
 TS_DEFAULT = 5.0                # sampling time [s]
 PUMP_LIMITS = np.array([[0.0, 1000.0], [0.0, 1000.0]])  # physical cm³/s
 
-
-def tracking_spec(*, input_constraints=None, soft_output_constraints=None):
-    """Four-tank horizon and square-root cost weights used in Problems 11–12."""
-    return RegulatorSpec(N=20, Wz=10.0 * np.eye(2), Wu=0.01 * np.eye(2),
-                         Wdu=np.eye(2), input_constraints=input_constraints,
-                         soft_output_constraints=soft_output_constraints)
 
 @dataclass
 class OperatingPoint:
@@ -59,10 +48,6 @@ class StateSpaceModel:
     @property
     def nu(self) -> int:
         return self.B.shape[1]
-
-    @property
-    def nd(self) -> int:
-        return self.G.shape[1]
 
     @property
     def ny(self) -> int:

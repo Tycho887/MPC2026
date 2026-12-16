@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
-import time
 import numpy as np
 from scipy.linalg import (
     LinAlgError,
@@ -256,37 +255,6 @@ class SoftOutputConstraint:
     upper_l1: np.ndarray  # W_{t,1} : (nz, nz)
     relative_to_reference: bool = False
 
-    @classmethod
-    def deadzone(
-        cls,
-        gamma: np.ndarray,
-        weight_l2: np.ndarray,
-        weight_l1: Optional[np.ndarray] = None,
-    ) -> SoftOutputConstraint:
-        """
-        Symmetric dead zone around the reference trajectory R_k:
-            R_k - gamma <= Z_k <= R_k + gamma
-        Use weight_l2 = chol(S_e) (or sqrt(S_e) for diagonal S_e) and
-        weight_l1 = None for the pure l2 dead zone in Soft MPC.
-        """
-        g = np.asarray(gamma, dtype=float).reshape(-1)
-        if np.any(g < 0):
-            raise ValueError("Dead-zone half-width gamma must be non-negative.")
-        w2 = np.atleast_2d(np.asarray(weight_l2, dtype=float))
-        w1 = (
-            np.zeros_like(w2)
-            if weight_l1 is None
-            else np.atleast_2d(np.asarray(weight_l1, dtype=float))
-        )
-        return cls(
-            r_min=-g,
-            r_max=g,
-            lower_l2=w2,
-            lower_l1=w1,
-            upper_l2=w2,
-            upper_l1=w1,
-            relative_to_reference=True,
-        )
 
 @dataclass
 class RegulatorSpec:
@@ -447,12 +415,6 @@ class StationaryKalmanFilter:
         self.w_hat = self.K_fw @ self.innovation
         return self.x_hat.copy(), self.w_hat.copy(), self.innovation.copy()
 
-    def filter(self, u_prev: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        """Single-step Slide 5 interface: time update with u_{k-1}, then measurement update with y_k."""
-        self.predict(u_prev)
-        x_hat, w_hat, _ = self.correct(y)
-        return x_hat, w_hat
-
 
 # ===========================================================================
 # 4. Mutable Quadratic Program with Preconditioning & Fast RHS Updates
@@ -465,6 +427,10 @@ class QuadraticProgram:
         min_x  0.5 x' H x + g' x + rho
         s.t.   l <= x <= u
                bl <= A x <= bu
+
+    Structural mutations invalidate the scaled solver cache. After editing H, A,
+    or the constraint regime directly, call precondition() again. Online updates
+    may edit g, rho, and finite bounds directly, then call sync_cache_rhs().
     """
     H: np.ndarray
     g: np.ndarray
@@ -516,6 +482,7 @@ class QuadraticProgram:
         return self.A.shape[0]
 
     def invalidate_cache(self):
+        """Discard scaling and factorizations after a structural QP mutation."""
         self._cache.clear()
 
     def __add__(self, other: QuadraticProgram) -> QuadraticProgram:
@@ -543,12 +510,6 @@ class QuadraticProgram:
             var_blocks=dict(self.var_blocks),
             constraint_blocks=merged_constraints,
         )
-
-    def add_objective(self, H_add: np.ndarray, g_add: np.ndarray, rho_add: float = 0.0):
-        self.H = self.H + np.asarray(H_add, dtype=float)
-        self.g = self.g + np.asarray(g_add, dtype=float).reshape(self.n_vars)
-        self.rho += float(np.squeeze(rho_add))
-        self.invalidate_cache()
 
     def extend_variables(
         self,
@@ -586,16 +547,6 @@ class QuadraticProgram:
         sl = self.var_blocks[var_name]
         self.l[sl] = np.asarray(l_new, dtype=float).reshape(-1)
         self.u[sl] = np.asarray(u_new, dtype=float).reshape(-1)
-        self.invalidate_cache()
-
-    def clear_bounds(self, var_name: Optional[str] = None):
-        if var_name is None:
-            self.l[:] = -np.inf
-            self.u[:] = np.inf
-        else:
-            sl = self.var_blocks[var_name]
-            self.l[sl] = -np.inf
-            self.u[sl] = np.inf
         self.invalidate_cache()
 
     def add_constraint(
@@ -642,8 +593,9 @@ class QuadraticProgram:
 
     def precondition(self, reg: float = 1e-9) -> QuadraticProgram:
         """
-        Precondition the QP via diagonal equilibration (Jacobi scaling) and
-        pre-factorize the Hessian or KKT system according to the constraint regime.
+        Scale variables by inverse square-root Hessian diagonals, normalize
+        constraint rows, and cache the factorization selected by the current
+        constraint regime. Call this after any direct H, A, or regime change.
         """
         H_sym = 0.5 * (self.H + self.H.T)
         min_eig = float(np.min(np.linalg.eigvalsh(H_sym)))
@@ -817,21 +769,6 @@ class RegulatorSolution:
     U: np.ndarray                       # Full control horizon (N*nu,)
     Z: np.ndarray                       # Predicted output horizon (N*nz,)
     blocks: Dict[str, np.ndarray]       # All QP primal blocks (U, and optionally S, T)
-
-
-def build_qp(
-    model: NormalForm,
-    spec: RegulatorSpec,
-    x_hat: Optional[np.ndarray] = None,
-    w_hat: Optional[np.ndarray] = None,
-    u_prev: Optional[np.ndarray] = None,
-    R_k: Optional[np.ndarray] = None,
-    U_bar: Optional[np.ndarray] = None,
-) -> QuadraticProgram:
-    """One-shot builder returning a QuadraticProgram for a given state/reference."""
-    reg = MPCRegulator(model, spec, precondition=False)
-    reg.update_qp(x_hat=x_hat, w_hat=w_hat, u_prev=u_prev, R_k=R_k, U_bar=U_bar)
-    return reg.qp
 
 
 class CondensedHorizon:
@@ -1014,10 +951,7 @@ class MPCController:
         mpc.correct(y_k)
         u_k = mpc.regulate(R_k)
         # apply u_k (or clipped u_applied) to external plant
-        mpc.predict(u_k)
-
-    Or in one call:
-        u_k = mpc.step(y_k, R_k)
+        mpc.predict(u_applied)
     """
 
     def __init__(
@@ -1118,165 +1052,3 @@ class MPCController:
         self._u_prev_dev = u_dev.copy()
         x_pred_dev, y_pred_dev = self.kf.predict(u_dev)
         return x_pred_dev + self.model.x_s, y_pred_dev + self.model.y_s
-
-    def step(
-        self,
-        y_k: np.ndarray,
-        R_k: Optional[np.ndarray] = None,
-        U_bar: Optional[np.ndarray] = None,
-    ) -> np.ndarray:
-        """Execute a full closed-loop MPC iteration: correct -> regulate -> predict."""
-        self.correct(y_k)
-        u_k = self.regulate(R_k=R_k, U_bar=U_bar)
-        self.predict(u_k)
-        return u_k
-
-
-# ===========================================================================
-# 7. External Linear Plant Simulator (Lecture 7, Slide 2) & Self-Test
-# ===========================================================================
-
-class LinearPlant:
-    """External stochastic linear system S for closed-loop testing.
-
-    An optional constant disturbance offset ``bias`` (units of the w input)
-    is added to the process noise at every step, letting the plant carry an
-    unmeasured F3/F4 inflow bias that the controllers must reject.
-    """
-
-    def __init__(
-        self,
-        model: NormalForm,
-        x0: Optional[np.ndarray] = None,
-        seed: Optional[int] = 0,
-        bias: Optional[np.ndarray] = None,
-    ):
-        self.model = model
-        self.rng = np.random.default_rng(seed)
-        self.x = (
-            model.x_s.copy()
-            if x0 is None
-            else np.asarray(x0, dtype=float).reshape(model.nx).copy()
-        )
-        self.bias = (
-            np.zeros(model.nw)
-            if bias is None
-            else np.asarray(bias, dtype=float).reshape(model.nw)
-        )
-
-        Rww = np.zeros((model.nw, model.nw)) if model.Rww is None else model.Rww
-        Rvv = np.zeros((model.ny, model.ny)) if model.Rvv is None else model.Rvv
-        Rwv = np.zeros((model.nw, model.ny)) if model.Rwv is None else model.Rwv
-        self._cov = np.block([[Rww, Rwv], [Rwv.T, Rvv]])
-        self._zero_noise = np.zeros(model.nw + model.ny)
-
-    def _sample_noise(self) -> Tuple[np.ndarray, np.ndarray]:
-        if np.all(self._cov == 0.0):
-            return np.zeros(self.model.nw), np.zeros(self.model.ny)
-        wv = self.rng.multivariate_normal(self._zero_noise, self._cov)
-        return wv[: self.model.nw], wv[self.model.nw :]
-
-    def measure(self) -> Tuple[np.ndarray, np.ndarray]:
-        """Return noisy measurement y_k and true controlled output z_k."""
-        _, v_k = self._sample_noise()
-        x_dev = self.x - self.model.x_s
-        y_k = self.model.y_s + self.model.Cy @ x_dev + v_k
-        z_k = self.model.z_s + self.model.Cz @ x_dev
-        return y_k, z_k
-
-    def step(self, u_k: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        """Advance plant state with physical input u_k and return (y_{k+1}, z_{k+1})."""
-        w_k, v_next = self._sample_noise()
-        u_dev = np.asarray(u_k, dtype=float).reshape(self.model.nu) - self.model.u_s
-        x_dev = self.x - self.model.x_s
-        x_next_dev = self.model.A @ x_dev + self.model.B @ u_dev + self.model.G @ (w_k + self.bias)
-        self.x = self.model.x_s + x_next_dev
-        y_next = self.model.y_s + self.model.Cy @ x_next_dev + v_next
-        z_next = self.model.z_s + self.model.Cz @ x_next_dev
-        return y_next, z_next
-
-
-if __name__ == "__main__":
-    # 1. Define stochastic NormalForm model and RegulatorSpec
-    model = NormalForm(
-        A=np.array([[0.9, 0.2], [0.0, 0.8]]),
-        B=np.array([[0.0], [1.0]]),
-        Cy=np.array([[1.0, 0.0]]),
-        Cz=np.array([[1.0, 0.0]]),
-        G=np.array([[0.1], [0.1]]),
-        Rww=np.array([[0.05]]),
-        Rvv=np.array([[0.02]]),
-        Rwv=np.array([[0.0]]),
-    )
-    spec = RegulatorSpec(
-        N=10,
-        Wz=np.array([[10.0]]),
-        Wu=np.array([[0.1]]),
-        Wdu=np.array([[0.5]]),
-        input_constraints=InputConstraints(
-            u_min=np.array([-1.0]),
-            u_max=np.array([1.0]),
-            du_min=np.array([-0.25]),
-            du_max=np.array([0.25]),
-        ),
-        soft_output_constraints=SoftOutputConstraint(
-            r_min=np.array([-0.6]),
-            r_max=np.array([0.6]),
-            lower_l2=np.array([[1e3]]),
-            lower_l1=np.array([[1e2]]),
-            upper_l2=np.array([[1e3]]),
-            upper_l1=np.array([[1e2]]),
-        ),
-    )
-
-    # 2. Construct closed-loop MPC and external plant
-    mpc = MPCController(model, spec, x0=np.array([0.0, 0.0]))
-    plant = LinearPlant(model, x0=np.array([0.4, 0.0]), seed=42)
-
-    print("Static KF gains:")
-    print("  P   =\n", np.round(mpc.kf.P, 5))
-    print("  Kfx =", np.round(mpc.kf.K_fx.ravel(), 5))
-    print("  Kfw =", np.round(mpc.kf.K_fw.ravel(), 5))
-    print("  Observer poles =", np.round(np.linalg.eigvals(model.A - mpc.kf.L @ model.Cy), 4))
-
-    # 3. Closed-loop simulation (explicit correct -> regulate -> predict)
-    T_sim = 30
-    y_k, z_k = plant.measure()
-    solve_times_us = []
-    z_hist, u_hist, r_hist = [], [], []
-
-    for k in range(T_sim):
-        r_k = np.array([0.5 if k >= 10 else 0.0])
-
-        t0 = time.perf_counter()
-        mpc.correct(y_k)
-        u_k = mpc.regulate(R_k=r_k)
-        mpc.predict(u_k)
-        t1 = time.perf_counter()
-
-        solve_times_us.append(1e6 * (t1 - t0))
-        z_hist.append(z_k[0])
-        u_hist.append(u_k[0])
-        r_hist.append(r_k[0])
-
-        y_k, z_k = plant.step(u_k)
-
-    print(f"\nClosed-loop ({T_sim} steps): median step time = {np.median(solve_times_us):.1f} us")
-    print("  Final z_k =", round(z_hist[-1], 4), "target =", r_hist[-1])
-    print("  Last 5 outputs z:", np.round(z_hist[-5:], 3))
-    print("  Last 5 inputs  u:", np.round(u_hist[-5:], 3))
-
-    # 4. Innovation-form sanity check (P = 0 exact solution)
-    innov_model = NormalForm(
-        A=np.array([[0.9, 0.2], [0.0, 0.8]]),
-        B=np.array([[0.0], [1.0]]),
-        Cy=np.array([[1.0, 0.0]]),
-        Cz=np.array([[1.0, 0.0]]),
-        G=np.array([[0.3], [0.1]]),
-        Rww=np.array([[0.05]]),
-        Rvv=np.array([[0.05]]),
-        Rwv=np.array([[0.05]]),
-    )
-    kf_innov = StationaryKalmanFilter(innov_model, method="iterate")
-    print("\nInnovation-form check: max|P| =", f"{np.max(np.abs(kf_innov.P)):.2e}",
-          "Kfw =", np.round(kf_innov.K_fw.ravel(), 4))

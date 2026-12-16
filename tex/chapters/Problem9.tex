@@ -1,18 +1,3 @@
-% Chapter guide
-% Here, the MPC logic is largely the same as in chapter 8, we can instead describe the differences in how the input constraints makes it so that the system cannot be solved offline in the same way due to the KKT system.
-% Instead an online QP solver must be used to enforce constraints.
-%
-% We reuse the OOP structure which allows us to add cost functions.
-%
-% For chapter 9 the code should be as follows:
-% 1. Define the problem and the equations and constraints.
-% 2. Define the OOP structure for constrained linear MPC.
-% 4. Define the experiment parameters in a table.
-% 5. Show the prediction.
-% 6. Discuss the results and compare to theory.
-%
-% This should not implement a closed loop simulation, that is only for chapter 11.
-
 \chapter{Input Constrained MPC}
 \label{chap:problem9}
 
@@ -28,18 +13,19 @@ Use the prediction and cost of \eqref{eq:p8-prediction}--\eqref{eq:p8-objective}
 
 Without bounds, equation \ref{eq:p8-qp} is solved as a fixed linear feedback in the state estimate, the reference and the previous input, which can be computed offline. With the bounds in \ref{eq:p9-bounds}, the solution must instead be computed by a convex QP model at every sample. The optimality conditions will then contain a multiplier for each bound, which is nonzero only when the bound is active \citep[Ch.~16]{Nocedal:Wright:2006}, and which bounds are active depends on the level estimate, reference and previous command. The solution is no longer linear and the QP must be solved online at every sample
 
-\texttt{InputConstraints} adds the bounds to the regulator of Chapter \ref{chap:problem8} as box constraints on $U$. The Hessian is unchanged and scaled once; at each sample only $g_k$ is updated, and the active-set solver DAQP returns the bounded plan. Substituting it in equatiom \ref{eq:p8-prediction} gives the predicted levels.
+\paragraph{Implementation}
 
-% An interior optimum satisfies the unconstrained stationarity condition. At an active bound its multiplier also enters that condition \citep[Ch.~16]{Nocedal:Wright:2006}. Which bounds are active can change with the level estimate, reference and previous command.
-
-% \texttt{InputConstraints} adds these bounds to the regulator of Chapter~\ref{chap:problem8}. The regulator reuses the scaled Hessian, updates $g_k$ in \eqref{eq:p8-qp}, and calls the active-set solver DAQP to find the bounded plan. Substituting that plan in \eqref{eq:p8-prediction} gives the predicted levels.
+\texttt{InputConstraints} adds box constraints on $U$ to the regulator of
+Chapter~\ref{chap:problem8}. The Hessian and its scaling are computed once;
+each sample updates $g_k$ and obtains the bounded plan from DAQP. Substitution
+in \eqref{eq:p8-prediction} gives the predicted levels. The entry point is
+\texttt{code/problem09/problemformulation.py}, with the constraint values read
+from the shared YAML configuration.
 
 
 \section{Single-horizon prediction}
 
-Repeat the experiment in Table~\ref{tab:p8-design} for the same four designs with the additional pump bounds in Table~\ref{tab:p9-bounds}. Adding the nominal flows in Table~\ref{tab:p2-settings} converts these deviations to absolute pump flows.
-
-The experiment of Table \ref{tab:p8-design} is repeated for the same four designs and the same reference step, but now including the bounds in Table \ref{tab:p9-bounds}. Adding the nominal flows in Table \ref{tab:p2-settings} converts these deviations to absolute pump flows. Only the bounds differ from Chapter \ref{chap:problem8}, meaning that any change in prediction is caused by constraints.
+Repeat the experiment of Table~\ref{tab:p8-design} for the same four designs and reference step, with the bounds in Table~\ref{tab:p9-bounds} as the only change. Adding the nominal flows in Table~\ref{tab:p2-settings} converts these deviations to absolute pump flows.
 
 \begin{table}[H]\centering
     \caption{Bounds on pump-flow deviations, in pump order.}

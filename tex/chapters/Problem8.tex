@@ -1,40 +1,3 @@
-% Chapter guide
-% /section(Unconstrained MPC)
-%
-% Here we describe the mathematics of the linear MPC, specifically the structure outlined in lecture 7.
-% We can define the observability / controllability matrices and markov parameters,
-% then structure the optimization problem as a sum of QPs.
-% Since the dynamics are linear and stepsize constant, the optimal Kalman gain can be precomputed
-% through the DARE.
-%
-% In order to define different cost functions and constraints, the logic is quite easy to extend.
-%
-% We therefore define how we implemented the classes for the MPC QP problem, and how the
-% problem can be reduced to a single matrix - vector multiplcation for unconstrained / equality constrained problems.
-%
-% We should define the equations a single time here, and then later refer to them in chapters 9 and 10.
-%
-% We can outline how object oriented programming is well suited for this, and give a broad
-% overview of the structure / methods, and the preconditioning proceedure for linear MPC.
-%
-% Some current problems with the language:
-% It blends theory and experiment.
-% Ideally each chapter should have a short description of the theory, then define the problem,
-% THEN define the parameters of the experiment in a table.
-%
-% For chapter 8 this should be the structure:
-% 1. Define the problem and the equations.
-% 2. Define the OOP structure for general linear MPC.
-% 3. Define the preconditioning procedure for linear MPC.
-% 4. Define the experiment parameters in a table.
-% 5. Show the results of the experiment
-% 6. Discuss the results and compare to theory.
-%
-% Currently the text is EXTREMELY verbose, being almost 10 pages.
-% We want the total report to be around 50 pages max exlucding dead space.
-% So the text should be condensed, not be overly verbose, use references to earlier chapters etc.
-%
-
 \chapter{Unconstrained Model Predictive Control}
 \label{chap:problem8}
 
@@ -76,13 +39,21 @@ Here $Q_u$ is positive definite, so the unconstrained plan is unique and, as $g_
 
 \paragraph{Implementation}
 
-The model is stored in \texttt{NormalForm} and the horizon in \texttt{RegulatorSpec} together with the weights and constraints. Then \texttt{MPCRegulator} builds $\Phi$, $\Gamma$, $\Lambda$ and $H$ and the maps for $g_k$ in a \texttt{QuadraticPtogram}. The \texttt{MPCController} then combines this with the stationary Kalman filter from Section \ref{sec:6_2}.
+In \texttt{code/common/MPC.py}, \texttt{NormalForm} stores the model and
+\texttt{RegulatorSpec} the horizon, weights and constraints.
+\texttt{MPCRegulator} builds $\Phi$, $\Gamma$, $\Lambda$ and the cost maps in
+a \texttt{QuadraticProgram}; \texttt{MPCController} combines it with the
+stationary Kalman filter of Section~\ref{sec:6_2}. The chapter runner
+\texttt{code/problem08/problemformulation.py} obtains the four designs through
+\texttt{common/mpc\_experiment.py} and exports the prediction archive and figures.
 
-\paragraph{Precondition}
+\paragraph{Preconditioning}
 
-Before the first solve, the variables are scaled by $d_i=1/\sqrt{H_{ii}}$ so that the scaled Hessian has unit diagonal. Without constraints this is the same as Cholesky factorized once, meaning that each sample only needs an update of $g_k$ and two triangular solves. In contrast, when including DAQP is used instead (Chapter~\ref{chap:problem9}).
-
-% The controller combines a stationary Kalman filter with an \texttt{MPCRegulator}. At design time the filter obtains its gain from the Riccati equation of Section~\ref{sec:6_2}. The regulator builds $\Phi$, $\Gamma$ and $H$, then scales the decision variables by the inverse square roots of the Hessian diagonal. It stores a Cholesky factor of the scaled Hessian. At each sample the regulator updates $g_k$ and uses two triangular solves to obtain the pump plan. It returns the plan, its first move and the predicted levels $b_k+\Gamma U^\star$.
+Before the first solve, scale each variable by $d_i=1/\sqrt{H_{ii}}$ so the
+scaled Hessian has unit diagonal. In the unconstrained case, cache its Cholesky
+factor: each sample only updates $g_k$ and performs two triangular solves.
+Input or soft output constraints instead select the online DAQP solve used in
+Chapters~\ref{chap:problem9}--\ref{chap:problem10}.
 
 \section{Single-horizon prediction}
 
@@ -113,7 +84,7 @@ Figure \ref{fig:p8-prediction} shows that all four models bring the levels to th
 
 \paragraph{Tracking}
 
-All of the four models are able to reach the reference after about 60 s without any visible overshoot. Since the reference change is known in advance, the levels start to rise before the step at $t = 25s$ (see Figure \ref{fig:p8-prediction} and the whole horizon is optimized at once.
+All of the four models are able to reach the reference after about 60 s without any visible overshoot. Since the reference change is known in advance, the levels start to rise before the step at $t = 25s$ (see Figure~\ref{fig:p8-prediction}); the whole horizon is optimized at once.
 
 \paragraph{Pump plans}
 
