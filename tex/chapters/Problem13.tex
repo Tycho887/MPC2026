@@ -349,3 +349,9 @@ comparison and itemized bills, and publishes the arbitrage figure. Its
 \texttt{--render-only} option regenerates that figure from the selected record.
 
 \section{Discussion}
+
+As shown in Table~\ref{tab:p13-bill}, nonlinear economic MPC marginally outperforms the linear formulation in net earnings ($0.043770$~DKK versus $0.043741$~DKK), while both strategies substantially outperform the constant-pump baseline ($-0.003441$~DKK). These results demonstrate that effective economic arbitrage by shifting pumping to off-peak hours and turbine discharge to peak-tariff periods is achievable even in coupled, multi-reservoir hydropower systems subject to unmeasured inflows and soft level constraints.
+
+The close agreement between the two controllers stems from the mild nonlinearity of the system within its regulated operating band. Because the lower tanks remain near their nominal equilibrium heights, the square-root Torricelli discharge law exhibits weak curvature—scaling with $\bar{h}_i^{-3/2}$—allowing the linearized dynamics and second-order revenue approximation in \eqref{eq:p13-discharge} to capture the dominant economic trade-offs accurately. Consequently, systems with weak nonlinearities are well served by convex quadratic programming formulations. In applications characterized by fast dynamics and sub-second sampling intervals, such as grid-scale capacitor or battery energy storage arbitrage, convex solvers like DAQP offer decisive computational speed advantages that make real-time execution feasible.
+
+Conversely, in large-scale pumped-storage hydropower plants where hydraulic time constants span hours, solver latency is far less restrictive. In such settings, the modest relative gain achieved by nonlinear economic MPC can justify the added computational overhead, as even a fraction-of-a-percent improvement in arbitrage efficiency translates into substantial financial returns at utility scale.

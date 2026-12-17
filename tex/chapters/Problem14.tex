@@ -1,1 +1,10 @@
 \chapter{Discussion and Conclusion}
+
+Throughout the report, it became clear that a wide veriaty of control strategies are feasible for the fourtank system. Classical linear PID theory is just about applicable in this scenario, but it's simplicity in the SISO case breaks down when considering coupled nonlinear MIMO systems.
+
+As such, PID seems to be the optimal approach for SISO systems, and linear MIMO systems.
+However it could be argued that MIMO systems can also be controlled by unconstrained MPC, and which was shown earlier, this can be reduced to a simple Matrix-Vector product and solved efficiently online similarly to LQR control. This can potentially also be extended to equality constrained problems- which could be useful if the total amount of water in all tanks is limited to a finite amount. However the simplicity of debugging and not having to tune the ensamble of PID loops makes it so that MIMO PID seems much less attractive than using LQR or equality constrained linear MPC.
+
+For the nonlinear setting, multiple shooting seems to be a viable approach for nonlinear dynamics as it is easy to parellellize- meaning it might be possible to create multiple shooting methods native to GPUs or large numer of CPU threads.
+
+Nonlinear MPC has some clear advantages in terms of controlling complax systems and imposing constraints which would otherwise be impossible using classical control or even LQR techniques. Marginal gains can reliably be found Nonlinear MPC however shows greater promise in systems where time responses are slower.
