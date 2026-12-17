@@ -1,0 +1,78 @@
+\chapter{Terminology and Abbreviations}
+\label{app:terminology}
+
+This appendix defines recurring technical terms and abbreviations. Symbols and their numerical values are introduced in the relevant chapters.
+
+\begin{description}
+\item[Bias augmentation] Additional estimator states that represent persistent, unknown disturbances. In this report, two random-walk states estimate changes in the unmeasured upper-tank inflows.
+
+\item[Brownian motion] See \emph{Wiener process}.
+
+\item[Continuous-discrete extended Kalman filter (CD-EKF)] A state estimator that propagates a nonlinear continuous-time model and its linearized covariance equation between measurements, then applies a discrete Kalman correction at each measurement time.
+
+\item[Condensed prediction] A prediction written explicitly in terms of the current estimated state and the stacked future inputs. Substituting this expression into the MPC cost removes the future states from the optimization variables.
+
+\item[DAQP] A dual active-set solver for convex quadratic programs. It is used for the constrained linear MPC and linear economic MPC problems.
+
+\item[Deviation variable] The difference between a signal and its nominal equilibrium value. Linear prediction models are expressed in these coordinates; absolute values are recovered by adding the equilibrium.
+
+\item[Direct multiple shooting] A nonlinear optimal-control transcription that introduces the state at every shooting node as an optimization variable and enforces the integrated dynamics as equality constraints between nodes.
+
+\item[Economic model predictive control (EMPC)] MPC whose objective represents an economic quantity, such as operating cost or net earnings, rather than only tracking and input penalties.
+
+\item[Hard constraint] A constraint that every candidate solution must satisfy. Physical pump limits are imposed as hard constraints.
+
+\item[Hessian] The matrix of second derivatives of a scalar objective. For a quadratic program, it determines the quadratic cost term and the curvature of the objective.
+
+\item[Huber penalty] A penalty that is quadratic near zero and linear for larger violations. It penalizes large violations less strongly than a purely quadratic penalty.
+
+\item[Innovation] The difference between a new measurement and its prediction from the prior state estimate. Its covariance is used both in the Kalman correction and in the prediction-error likelihood.
+
+\item[Interior Point Optimizer (IPOPT)] A solver for large-scale nonlinear optimization. It is used for the nonlinear multiple-shooting controllers.
+
+\item[Kalman filter (KF)] A recursive state estimator for a linear stochastic state-space model. The dynamic form propagates the covariance at every sample; the static or stationary form uses the constant gain obtained from the stationary covariance.
+
+\item[L-BFGS-B] A limited-memory quasi-Newton optimization method that supports simple bounds on decision variables. It is used for the bounded prediction-error parameter fit.
+
+\item[Linear quadratic regulator (LQR)] A feedback controller obtained by minimizing a quadratic state-and-input cost for a linear system, without the explicit input and output constraints available in MPC.
+
+\item[Markov parameters] The matrices of a discrete-time system's impulse response. For a strictly proper state-space model they are $H_0=0$ and $H_\ell=CA^{\ell-1}B$ for $\ell\geq1$.
+
+\item[Model predictive control (MPC)] A control method that repeatedly optimizes predicted future behavior over a finite horizon, applies the first computed input, and repeats the calculation after the next measurement.
+
+\item[Multiple-input multiple-output (MIMO)] A system or controller with several manipulated inputs and several outputs.
+
+\item[Nonlinear model predictive control (NMPC)] MPC in which the prediction model or constraints include nonlinear relationships. Here the controller uses the nonlinear four-tank mass balances.
+
+\item[Offset-free estimation and control] A formulation that estimates persistent disturbances and uses those estimates to remove sustained prediction or tracking offsets. The term \emph{offset-free} in result labels denotes the disturbance-augmented observer design.
+
+\item[Prediction-error method (PEM)] Parameter identification by minimizing a criterion based on the difference between measured outputs and model predictions. Chapter~12 uses the Gaussian innovation negative log likelihood.
+
+\item[Proportional--integral--derivative control (PID)] Feedback based on the current error, its accumulated integral, and its derivative. P uses only the proportional term, PI adds integral action, and PIDF adds a filtered derivative term.
+
+\item[Quadratic program (QP)] An optimization problem with a quadratic objective and linear equality or inequality constraints. A positive semidefinite Hessian makes the QP convex.
+
+\item[Reference preview] Knowledge of future setpoints supplied to the controller's prediction horizon. It allows input action before a reference change takes effect.
+
+\item[Relative gain array (RGA)] A steady-state interaction measure formed by elementwise multiplication of a plant's static gain matrix and the transpose of its inverse. It helps choose input--output pairings for decentralized control.
+
+\item[Riccati equation] The matrix equation whose stabilizing solution gives the stationary Kalman covariance and, from it, the stationary filter gain.
+
+\item[Root mean square error (RMSE)] The square root of the mean squared error, giving an error measure in the units of the compared signal.
+
+\item[Runge--Kutta 4 (RK4)] A fourth-order numerical integration method used to advance nonlinear dynamics between shooting nodes or measurements.
+
+\item[Single-input single-output (SISO)] A system or controller with one manipulated input and one output.
+
+\item[Slack variable] A nonnegative optimization variable that measures relaxation of a constraint. Lower and upper level slacks permit and quantify excursions outside the requested band.
+
+\item[Soft constraint] A desired limit whose violation is permitted but penalized in the objective. Soft level constraints retain feasibility when the requested band cannot be reached under the hard pump limits.
+
+\item[Standard deviation (SD)] The square root of a variance. In the experiment tables, SD denotes the standard deviation of a stochastic input, disturbance increment, state prior, or sensor error.
+
+\item[Stochastic differential equation (SDE)] A differential equation with a random forcing term. The four-tank SDE adds independent Wiener increments to the inflow-volume dynamics.
+
+\item[Wiener process] A continuous-time stochastic process with independent, normally distributed increments. It is also called Brownian motion and supplies the random forcing in the SDE models.
+
+\item[Zero-order hold (ZOH)] The assumption that an input remains constant between sampling instants. It is used for pump commands and, in one disturbance model, for the external inflows.
+\end{description}

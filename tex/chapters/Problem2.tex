@@ -34,6 +34,7 @@ For example, the first row gives $\dot m_1=\rho(\gamma_1F_1+q_3-q_1)$. The lower
 
 
 \section{Stochastic inflows and measurements}
+\label{sec:p2-2}
 
 For inflows that fluctuate between samples but stay constant within each interval, draw independent flow deviations $\eta_k$ and integrate equation \ref{eq:p2-drift} with
 
@@ -43,7 +44,7 @@ For inflows that fluctuate between samples but stay constant within each interva
      \label{eq:p2-held}
 \end{equation}
 
-For faster fluctuations, model the accumulated inflow volume using two independent standard Wiener processes $W$. In the resulting stochastic differential equation (SDE), the mean flow enters the drift and the intensities $s_3,s_4$ scale the random volumes,
+For faster fluctuations, model the accumulated inflow volume using two independent standard Wiener processes $W$. In the resulting stochastic differential equation (SDE; see Appendix~\ref{app:terminology}), the mean flow enters the drift and the intensities $s_3,s_4$ scale the random volumes,
 
 \begin{equation}
      dx=f(x,u,\bar d,p)\,dt+\Sigma\,dW,\qquad

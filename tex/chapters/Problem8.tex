@@ -1,7 +1,7 @@
 \chapter{Unconstrained Model Predictive Control}
 \label{chap:problem8}
 
-Linear model predictive control (MPC) uses the two measured tank levels to choose the next pump flows. At each sample, the Kalman filter updates the state estimate. The regulator predicts the levels over a finite horizon and chooses the pump sequence that minimizes a tracking cost. It applies the first command. At the next sample a new measurement starts the calculation again.
+Linear model predictive control (MPC; see Appendix~\ref{app:terminology}) uses the two measured tank levels to choose the next pump flows. At each sample, the Kalman filter updates the state estimate. The regulator predicts the levels over a finite horizon and chooses the pump sequence that minimizes a tracking cost. It applies the first command. At the next sample a new measurement starts the calculation again.
 
 \section{Prediction and control law}
 
@@ -57,7 +57,7 @@ Chapters~\ref{chap:problem9}--\ref{chap:problem10}.
 
 \section{Single-horizon prediction}
 
-Use the identified model of Chapter~\ref{chap:problem4} and the analytical model of Chapter~\ref{chap:problem5}, each with the ordinary and bias-augmented filters of Chapter~6. All four predictions start at the equilibrium levels and nominal pump flows. For the augmented designs, initialize the bias at the first inflow change in Table~\ref{tab:p6-settings} and hold its predicted mean constant. Each design solves once with preview of the first level-reference change from Chapter~\ref{chap:problem3}.
+Use the identified model of Chapter~\ref{chap:problem4} and the analytical model of Chapter~\ref{chap:problem5}, each with the ordinary and bias-augmented filters of Chapter~\ref{chap:problem6}. All four predictions start at the equilibrium levels and nominal pump flows. For the augmented designs, initialize the bias at the first inflow change in Table~\ref{tab:p6-settings} and hold its predicted mean constant. Each design solves once with preview of the first level-reference change from Chapter~\ref{chap:problem3}.
 
 \begin{table}[H]\centering
     \caption{Common prediction settings for Chapters~\ref{chap:problem8}--\ref{chap:problem10}.}

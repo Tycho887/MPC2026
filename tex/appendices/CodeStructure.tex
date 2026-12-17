@@ -1,0 +1,72 @@
+\chapter{Code Structure and Reproducibility}
+\label{app:code-structure}
+
+The implementation is organized around one shared experiment configuration, separate chapter entry points, reusable plant and controller modules, and explicit result archives. MATLAB is used for the plant experiments in Chapters~2--6 and for closed-loop plant simulation. Python implements the linear, nonlinear, and economic controllers in Chapters~8--13. This appendix describes the data flow and the responsibilities of the main modules. Complete command options and output descriptions are given in \texttt{code/README.md}.
+
+\section{Experiment workflow}
+
+The workflow from configuration to report assets has five stages:
+\begin{enumerate}
+    \item \texttt{code/experiments.yaml} specifies physical parameters, equilibrium flows, sampling, noise, references, controller weights, bounds, seeds, and economic settings.
+    \item The MATLAB chapter runners simulate the plant, identify or derive models, and design estimators. Their numerical results are saved in each chapter's local \texttt{results/} directory.
+    \item \texttt{code/problem06/exportMpcModels.m} exports the analytical and identified estimator models, operating point, time grid, and reference to \texttt{mpc\_models.mat} for the Python experiments.
+    \item Python chapter runners construct the controllers, perform predictions or closed-loop simulations, and save numerical archives, tables, and figures.
+    \item Selected figures and tables are copied to \texttt{tex/chapters/results/problemXX/}. The report reads these snapshots and obtains configuration values through generated LaTeX macros.
+\end{enumerate}
+
+Local result directories can therefore be regenerated without changing the report. Publication to the report directories occurs only for the runners' default output locations; a custom output directory leaves the committed report assets untouched.
+
+\section{Configuration and report integration}
+
+The Ruby reader \texttt{code/common/experiment\_config.rb} is the common interface to the YAML file. MATLAB calls it through \texttt{experimentConfig.m}, which also constructs the equilibrium, sample grid, and pump-reference experiment. Python's \texttt{common/mpc\_experiment.py} calls the same reader and checks the model configuration stamp before loading \texttt{mpc\_models.mat}. A changed model configuration therefore requires a new MATLAB export rather than silently combining old matrices with new settings.
+
+For the report, the Ruby reader flattens the YAML values into the \texttt{\textbackslash ExpValue} macros in \texttt{experiment-values.tex}. It also compares configuration stamps with those published for Chapters~2--6. The MATLAB class \texttt{ExperimentReport.m} writes chapter tables, vector figures, and stamps. Python's \texttt{common/report\_export.py} publishes selected completed figures. These mechanisms keep reported numerical settings tied to the experiment configuration.
+
+\section{MATLAB components}
+
+\paragraph{Shared plant and models.}
+\texttt{common/FourTankSystem.m} defines routing, equilibrium, mass balances, level measurements, diffusion, and linearization. The deterministic, held-inflow, and stochastic differential equation plant variants share these definitions. Other common modules provide noise generation, exact linear-model discretization, Markov parameters, reference generation, and PI/PID tuning.
+
+\paragraph{Chapters 2--6.}
+Each \texttt{code/problemXX/run.m} is a chapter entry point, and \texttt{code/run\_experiments.m} runs all five in order. Chapter~2 compares the plant models; Chapter~3 evaluates feedback control; Chapter~4 performs isolated step experiments and transfer-function identification; Chapter~5 constructs the analytical linear models; and Chapter~6 builds and evaluates ordinary and disturbance-augmented filters. Each run stores its numerical record and publishes the figures and table used by the report.
+
+\paragraph{Chapter 7 and model export.}
+\texttt{problem07/qpsolver.m} adapts two-sided bounds and linear constraints to MATLAB's \texttt{quadprog} interface. Separately, \texttt{problem06/exportMpcModels.m} exports ordinary and augmented versions of both linear prediction models for Python. The export includes a configuration stamp that is checked whenever an experiment is loaded.
+
+\section{Python components}
+
+\paragraph{Shared linear MPC.}
+\texttt{common/MPC.py} contains the normal-form model, stationary Kalman filter, condensed prediction matrices, quadratic-program construction, diagonal Hessian scaling, cached unconstrained factorization, DAQP solves, and input and soft-output constraint specifications. \texttt{common/mpc\_experiment.py} loads the exported designs and applies the chapter-specific horizon, weights, and constraints. The entry points for Chapters~8--10 are the respective \texttt{problemformulation.py} files.
+
+\paragraph{Closed-loop simulation.}
+\texttt{common/closed\_loop.py} implements the sample order \emph{correct, regulate, apply, predict}, so the observer predicts with the actuator-limited flow actually applied to the plant. \texttt{common/matlab2python.py} connects Python controllers to the MATLAB plant variants and reproduces selected process and sensor noise sequences. Chapter~11 uses these components for paired linear and nonlinear plant campaigns, sinusoidal tracking, and animation.
+
+\paragraph{Nonlinear MPC.}
+\texttt{common/nonlinear\_four\_tank.py} supplies the nonlinear prediction model and Runge--Kutta integration. \texttt{common/CDEKF.py} propagates the continuous-discrete state and covariance estimates between measurements and applies the discrete measurement correction. \texttt{common/NMPC.py} constructs the CasADi direct multiple-shooting problem and solves it with IPOPT. In Chapter~12, \texttt{identification.py} fits the plant parameters by Gaussian prediction-error minimization, \texttt{feedback.py} runs the nonlinear and linear controllers on paired plants, and \texttt{run.py} coordinates identification, simulation, archiving, and rendering.
+
+\paragraph{Economic MPC.}
+Chapter~13 separates market calculations from controller construction. \texttt{economics.py} defines the tariff, hydraulic energy conversion, level excursions, and realized settlement. \texttt{controllers.py} implements the condensed linear economic QP and the nonlinear multiple-shooting regulator. \texttt{experiment.py} compares both controllers with the constant-pump baseline on matched plant realizations. The runner sweeps the configured fee multipliers, selects the first qualifying tariff fee, and exports the itemized bills and market figure. It loads the nonlinear parameters produced by Chapter~12.
+
+\section{Validation and reproduction}
+
+The scripts in \texttt{code/checks/} validate prediction matrices, filter timing, constrained and unconstrained solves, paired trajectories, nonlinear covariance propagation, shooting-node timing, economic constraints, and saved-result consistency. MATLAB checks additionally cover the QP interface, discretization, and chapter entry points.
+
+From the repository root, the principal MATLAB workflow is
+\begin{verbatim}
+run('code/run_experiments.m')
+addpath('code/problem06')
+exportMpcModels
+\end{verbatim}
+The Python commands are run from \texttt{code/}; for example,
+\begin{verbatim}
+.venv/bin/python problem08/problemformulation.py
+.venv/bin/python problem11/problemformulation.py
+.venv/bin/python problem12/run.py
+.venv/bin/python problem13/run.py
+\end{verbatim}
+The last two commands require the MATLAB Engine, and Chapter~13 requires the identification archive from Chapter~12. From the repository root, the report configuration and PDF are generated with
+\begin{verbatim}
+ruby code/common/experiment_config.rb experiment-values.tex
+latexmk -pdf mainReport.tex
+\end{verbatim}
+The full dependency setup, validation commands, render-only modes, and descriptions of the NPZ, CSV, MAT, and media outputs are documented in \texttt{code/README.md}.
