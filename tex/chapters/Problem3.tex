@@ -18,7 +18,33 @@ The static decoupler $W$ maps two virtual controller outputs $v$ into pump incre
      \label{eq:p3-decoupler}
 \end{equation}
 
-Since $G_{\mathrm{eff}}(0)=I_2$, each virtual input changes only its paired level in steady state. The different tank lags still couple the levels during transients.
+The decoupler acts on the input side: each column of $W$ specifies the pump combination produced by one virtual input. Choosing the constant matrix $G(0)^{-1}$, rather than the dynamic inverse $G(s)^{-1}$, targets steady-state decoupling without adding frequency-dependent input dynamics.
+
+The resulting channels can be obtained analytically. Define $g_{ij}=G_{ij}(0)$ and $\Delta=g_{11}g_{22}-g_{12}g_{21}$. Substituting $W=G(0)^{-1}$ into $G_{\mathrm{eff}}=GW$ and using the lag structure in \eqref{eq:p5-analytical-structure} gives
+\begin{align}
+    G_{\mathrm{eff},11}&=\frac{g_{11}g_{22}}{\Delta}L_1
+        -\frac{g_{12}g_{21}}{\Delta}L_1L_3,&
+    G_{\mathrm{eff},12}&=\frac{g_{11}g_{12}}{\Delta}L_1(L_3-1),\nonumber\\
+    G_{\mathrm{eff},21}&=\frac{g_{21}g_{22}}{\Delta}L_2(L_4-1),&
+    G_{\mathrm{eff},22}&=\frac{g_{11}g_{22}}{\Delta}L_2
+        -\frac{g_{12}g_{21}}{\Delta}L_2L_4.
+    \label{eq:p3-effective-elements}
+\end{align}
+Factoring out $L_1$ and $L_2$ first is natural because these direct-path lags are common to both contributions in their respective diagonal channels. The remaining two-lag products can then be decomposed with the partial-fraction trick
+\begin{equation}
+    L_aL_b=\frac{T_aL_a-T_bL_b}{T_a-T_b},\qquad T_a\neq T_b.
+    \label{eq:p3-partial-fraction}
+\end{equation}
+For example, the first diagonal channel becomes a sum of two first-order terms,
+\begin{equation}
+    G_{\mathrm{eff},11}=
+    \frac{g_{11}g_{22}-g_{12}g_{21}T_1/(T_1-T_3)}{\Delta}L_1
+    +\frac{g_{12}g_{21}T_3}{\Delta(T_1-T_3)}L_3.
+    \label{eq:p3-diagonal-decomposition}
+\end{equation}
+The second channel follows by replacing $(L_1,T_1,L_3,T_3)$ with $(L_2,T_2,L_4,T_4)$. Thus each diagonal channel is a second-order SISO transfer function with poles determined by its direct and upper tanks, which is the form used to tune the two PID loops.
+
+Since $L_i(0)=1$, \eqref{eq:p3-effective-elements} confirms that $G_{\mathrm{eff}}(0)=I_2$: each virtual input changes only its paired level in steady state. Away from $s=0$, however, $L_3-1$ and $L_4-1$ are nonzero, so the off-diagonal terms still couple the levels during transients. Static decoupling therefore supplies two normalized channels for SISO tuning, but does not make the full dynamic plant diagonal.
 
 \section{Controller design}
 
